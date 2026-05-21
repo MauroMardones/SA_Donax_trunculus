@@ -1,5 +1,4 @@
 ---
-title: "![](../Fig/IEO-logo2.png){width=10cm}"
 output:
   bookdown::pdf_document2:
     includes:
@@ -80,23 +79,15 @@ purrr::walk(required_packages, library, character.only = TRUE)
 
 # Context
 
-Understanding the potential bias in stock assessment models is critical to ensuring reliable and precautionary management advice. In this study, we evaluate the bias of the reference model developed for the wedge clam (*Donax trunculus*) fishery in the Gulf of Cádiz. The reference model, implemented in Stock Synthesis (SS3), integrates fishery-independent and fishery-dependent data to estimate population dynamics, including spawning stock biomass (SSB) and recruitment.
-
-To quantify model bias, we conducted a non-parametric bootstrap analysis by resampling the length composition data used in the model fitting process. This approach simulates variability in the observed data and allows for the evaluation of the robustness of model estimates under alternative realizations of the input data. Specifically, we generated 100 bootstrap replicates of the original dataset, refitted the SS3 model to each replicate, and compared the resulting time series of SSB and recruitment to those from the reference model.
-
-The primary objective of this analysis is to identify whether the reference model provides unbiased estimates of key population parameters across years, or if systematic deviations arise when observational error is propagated through the model. Additionally, this bootstrap-based evaluation serves as a diagnostic tool to **detect potential structural issues in the model**, such as misspecified selectivity patterns, natural mortality assumptions, or recruitment dynamics. Identifying such structural problems is essential to refine model assumptions, enhance the realism of population estimates, and increase the reliability of management advice derived from the assessment.
-
-
-
-# Methodology
-
+This document provides the methodological description and code for the bootstrap bias evaluation conducted in support of the manuscript "First integrated stock assessment of wedge clam (*Donax trunculus*) reveals population-level responses to alternative minimum size fishery regulations in the Gulf of Cádiz".
 
 The bootstrap bias evaluation followed established recommendations for assessing estimator performance in stock assessment models, as outlined by @Deroba2015, @Elvarsson2014, and @Magnusson2013a. These studies provide a structured framework for diagnosing bias, quantifying estimator dispersion, and evaluating the reliability of derived management quantities through resampling or simulation-based approaches. In accordance with these guidelines, bootstrap replicates were generated from the base model, refitted, and compared against the reference estimates to assess bias and stability of wedge clam key population indicators like SSB, recruitment and depletion.
 
+The potential estimation bias of the base stock assessment model assuming a Minimum Conservation Reference Size of 25 mm (hereafter *base model*) was evaluated using a **parametric bootstrap** approach implemented in **Stock Synthesis**. The objective of this analysis was not to estimate formal statistical bias relative to a known operating model, but rather to assess the **stability and data-dependence of key population estimates** with respect to the observed data realization.
 
-## Evaluation of Estimation Bias of the Base Assessment Model (25 mm TML)
+**Note on MASE reported in this document:** The MASE value reported here (computed as the ratio of bootstrap prediction error to a naïve random walk baseline for SSB) differs from the MASE values reported in Table 2 of the main manuscript. The latter are derived from hindcast cross-validation via `SSplotHCxval()` and apply to the abundance indices (CPUE and survey density), not to SSB bootstrap replicates. Both metrics are complementary: the hindcast MASE evaluates index prediction skill, while the bootstrap MASE evaluates SSB estimation stability under resampled data.
 
-The potential estimation bias of the base stock assessment model assuming a minimum total length of 25 mm (hereafter *base model*) was evaluated using a parametric bootstrap approach implemented in **Stock Synthesis**. The objective of this analysis was not to estimate formal statistical bias relative to a known operating model, but rather to assess the **stability and data-dependence of key population estimates** with respect to the observed data realization.
+# Methodology
 
 ### Bootstrap procedure
 

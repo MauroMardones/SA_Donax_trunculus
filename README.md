@@ -26,8 +26,7 @@ But this folder  must be ask to the author. to run the toy model, we displayed i
 Three R Markdown documents (`Rmd`) accompany the scientific manuscript, each stored at the root or in their respective folders:
 
 - `Suppl_Mat_1.Rmd` — Contains the full R code and workflow used to conduct the stock assessment in scenario `s01`.
-- `Suppl_Mat_2.Rmd` — Simulates length-structure dynamics under different size-at-entry assumptions (not used in this analysiss).
-- `Suppl_Mat_3.Rmd` — Performs a **bias evaluation** using non-parametric bootstrap analysis of the reference model (`s01`) (not used in this analysis).
+- `Suppl_Mat_2.Rmd` — Performs a **bias evaluation** using non-parametric bootstrap analysis of the reference model (`s01`) (not used in this analysis).
 
 ---
 

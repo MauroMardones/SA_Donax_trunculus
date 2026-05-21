@@ -81,7 +81,7 @@ recruitanom <- ggplot(
                                "Negativa" = "black")) +
   scale_y_continuous(limits = c(-1, 1)) +
   theme_bw() +
-  labs(x = "", y = "Juvenile proportion anomaly")
+  labs(x = "", y = "Juv. proportion anomaly")
 
 # =========================================================
 # CPUE ANOMALY
@@ -175,7 +175,7 @@ chlanom <- ggplot(
 
 x_common <- scale_x_date(
   limits      = c(as.Date("2017-01-01"), as.Date("2023-12-31")),
-  date_breaks = "1 month",
+  date_breaks = "2 month",
   date_labels = "%b-%Y",
   expand      = c(0, 0)   # FIX: elimina espacio vacío en extremos
 )
@@ -183,7 +183,7 @@ x_common <- scale_x_date(
 common_theme <- theme_bw() +
   theme(
     legend.position  = "none",
-    axis.text.x      = element_text(angle = 90, hjust = 1, size = 5),
+    axis.text.x      = element_text(angle = 90, hjust = 1, size = 6),
     panel.grid.major = element_blank(),
     panel.grid.minor = element_blank()
   )
@@ -206,8 +206,8 @@ final_index <- ggarrange(
 ggsave(
   final_index,
   filename = "Fig/Empirical_Index.png",
-  width = 8,
-  height = 4,
+  width = 9,
+  height = 5,
   dpi = 300
 )
 
@@ -292,7 +292,7 @@ recruitanom <- ggplot(
   scale_fill_manual(values = c("Positiva" = "red", "Negativa" = "black")) +
   scale_y_continuous(limits = c(-1, 1)) +
   theme_bw() +
-  labs(x = "", y = "Juvenile proportion anomaly")
+  labs(x = "", y = "Juv proportion anomaly")
 
 # =========================================================
 # CPUE ANOMALY

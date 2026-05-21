@@ -1,5 +1,4 @@
 ---
-title: "![](../Fig/IEO-logo2.png){width=10cm}"
 output:
   bookdown::pdf_document2:
     includes:
@@ -47,7 +46,7 @@ options(bitmapType = "cairo")
 # Context
 
 
-This document contains the workflow and supplementary analyses for the manuscript "Evaluating the effects of varying Minimum Conservation Reference Sizes on population variables in the wedge clam (*Donax trunculus*) fishery using a length-to-age model". It provides a fully self-contained, code-based framework including all scripts required to run the stock assessment models, generate outputs, and evaluate management scenarios.
+This document contains the workflow and supplementary analyses for the manuscript "First integrated stock assessment of wedge clam (*Donax trunculus*) reveals population-level responses to alternative minimum size fishery regulations in the Gulf of Cádiz". It provides a fully self-contained, code-based framework including all scripts required to run the stock assessment models, generate outputs, and evaluate management scenarios.
 
 The assessment is based on an integrated length-to-age structured model implemented in Stock Synthesis (SS3, version 3.30.23) [@Methot2013; @Methot2023], applied to the Gulf of Cádiz, Spain. The analyses explore how alternative Minimum Conservation Reference Size regulations affect key population variables such as spawning biomass, recruitment, and fishing mortality, thus offering scientific support for management advice.
 
@@ -56,20 +55,8 @@ This work is conducted within the framework of scientific advice coordinated by 
 
 # Methodology
 
-The workflow associated with stock assessment modeling—including its components and data sources—is generically represented in the following flowchart (Figure \@ref{fig:esq}).
 
-\begin{landscape}
-
-```{r esq, echo=FALSE, out.width = "100%", fig.align='center', fig.cap="Workflow of stock assessement proces in wedge clam in Gulf of Cádiz"}
-knitr::include_graphics(here::here("Fig",
-                                   "diagrama.png"))
-
-```
-
-\end{landscape}
-
-
-## Setting Assessment workflow
+## Setting workflow
 
 This section outlines the general workflow used in the stock assessment model for *Donax trunculus* (wedge clam). It describes the main components, data sources, and the sequence of running models, fitting, and interpreting the integrated model of different scenarios.
 
@@ -245,7 +232,7 @@ The initial fishing mortality for the wedge clam fishery is estimated, bounded b
 
 Five scenarios in which selectivity is fixed in the assessment model to match the same means (22 mm to 26 mm by 1mm), while retaining the original input data (Figure \@ref(fig:selfix)).
 
-```{r selfix, echo = FALSE, out.width="100%", fig.cap="Scenarios of fishery selectivity fixed tested in modelling stock assessment in wedg clam in Gulf of Cádiz"}
+```{r selfix, echo = FALSE, fig.height=3, fig.width=8, fig.cap="Scenarios of fishery selectivity fixed tested in stock assessment modelling for wedge clam in Gulf of Cádiz"}
 # Función logística de selectividad / madurez
 logistic_selectivity <- function(length, L50, slope) {
   1 / (1 + exp(-slope * (length - L50)))
@@ -284,7 +271,7 @@ esc_labels <- c(
   "s0" = "s0: MCRS = 22 mm",
   "s1" = "s1: MCRS = 23 mm",
   "s2" = "s2: MCRS = 24 mm",
-  "s3" = "s3: MCRS = 25 mm (Baseline)",
+  "s3" = "s3: MCRS = 25 mm (Reference model)",
   "s4" = "s4: MCRS = 26 mm"
 )
 selfix <- ggplot() +
@@ -325,7 +312,7 @@ selfix
 ggsave(filename = file.path(fig_path, "Scenarios.jpeg"),
        plot = selfix,
        width = 8,
-       height = 3,
+       height = 3.5,
        units = "in",
        dpi = 300)
 ```
@@ -339,7 +326,7 @@ description <- c(
    "22 mm. Strong reduction of current MCRS",
   "23 mm. Lower-than-current MCRS",
   "24 mm. Slightly below current MCRS",
-  "25 mm. Current MCRS (baseline)",
+  "25 mm. Current MCRS (Reference model)",
   "26 mm. Above current MCRS"
 )
 
@@ -382,6 +369,7 @@ r4ss::run(
   show_in_console = TRUE
 )
 ```
+
 
 
 ```{r echo=F, message=FALSE, warning=FALSE, include=FALSE}
@@ -483,7 +471,7 @@ ggsave(filename = "../Fig/Length_compositions_wedge_clam.jpg",
 
 Abundance index in Figure \@ref(fig:index) used in modelling for wedge clam.
 
-```{r index,  message = FALSE, warning= FALSE, fig.cap="Index trends inwedg clam"}
+```{r index,  message = FALSE, warning= FALSE, fig.cap="Index trends in wedge clam"}
 dat3_std <- dat3$CPUE %>%
   mutate(
     index_std = (obs - min(obs)) / (max(obs) - min(obs)),
@@ -503,7 +491,7 @@ indexplot <- ggplot(dat3_std, aes(x = year,
                                    group = index, 
                                    color = category)) +
   geom_point() +
-  geom_smooth(method = "loess", se = FALSE) +
+  geom_smooth(method = "lm", se = FALSE) +
   facet_wrap(~index, scales = "free_y", ncol = 5) +
   scale_color_manual(values = c("FISHERY" = '#1b9e77', 
                                 "SURVEY" = '#d95f02')) + 
@@ -529,7 +517,8 @@ indexplot
 The model allows for the estimation of various population-level variables, which are listed in Table \@ref(tab:Tab4). These variables provide key insights into the status, structure, and dynamics of the population under study. They include metrics related to population abundance, biomass, age or size structure, recruitment, mortality, and other demographic or ecological characteristics that are essential for stock assessment and management decisions.
 
 
-```{r Tab4, message=FALSE, warning=FALSE, fig.cap="Population variables estimated by the SS3 model for wedge clam in Gulf of Cádiz"}
+```{r Tab4, message=FALSE, warning=FALSE}
+
 extract_vars <- function(model, scen_name) {
   model$derived_quants %>%
     filter(str_detect(Label, "^(Recr_|SSB_|SPRratio_|Bratio_)")) %>%
@@ -661,7 +650,7 @@ ggsave(filename = "../Fig/summary_variables_10.jpeg",
 
 Mean and quantile of Main Population Variables per Scenario for Wedge Clam in Figure \@ref(fig:summaryplot)
 
-```{r summaryplot, out.width="100%", warning=FALSE, message=FALSE, fig.cap="R0 probability predicted by scenario"}
+```{r summaryplot, out.width="100%", warning=FALSE, message=FALSE, fig.cap="Distribution of population variables (Recruitment, SSB, Depletion) across MCRS scenarios for wedge clam"}
 
 summary_df <- all_df %>%
   dplyr::group_by(Scenario, Variable) %>%
@@ -846,7 +835,7 @@ The figure shows the autocorrelation functions (ACF) of predicted recruitment fo
 
 ### Productivity and Interannual Variability by Scenario
 
-Estimating the productivity of wedge clam is critical for understanding the species’ capacity to replenish its population in response to varying levels of spawning biomass. Productivity, defined as the ratio of recruitment to spawning stock biomass, provides a standardized measure of reproductive success and population resilience under different ecological and fishing pressures. Comparing productivity across scenarios—each representing different assumptions about environmental drivers, fishing mortality, or predator dynamics—enables a robust evaluation of how krill populations reflect this changes.
+Estimating the productivity of wedge clam is critical for understanding the species’ capacity to replenish its population in response to varying levels of spawning biomass. Productivity, defined as the ratio of recruitment to spawning stock biomass, provides a standardized measure of reproductive success and population resilience under different ecological and fishing pressures. Comparing productivity across scenarios—each representing different assumptions about environmental drivers, fishing mortality, or predator dynamics—enables a robust evaluation of how wedge clam populations respond to these changes.
 
 For each scenario \( i \) and year \( t \), we computed the productivity as the ratio between recruitment and spawning stock biomass (SSB):
 
@@ -917,53 +906,6 @@ prod
 
 ```
 
-### Explotation Rate
-
-Explotation rato (havest rate) in Figure \@ref(fig:hrate)
-
-```{r hrate, warning=FALSE, message=FALSE, fig.cap="Harves rate by scenario in krill overtime"}
-df1 <- base.model1$exploitation[, c(1, 4)] %>% mutate(model = "s1")
-df2 <- base.model2$exploitation[, c(1, 4)] %>% mutate(model = "s2")
-df3 <- base.model3$exploitation[, c(1, 4)] %>% mutate(model = "s3")
-df4 <- base.model4$exploitation[, c(1, 4)] %>% mutate(model = "s4")
-df0 <- base.model0$exploitation[, c(1, 4)] %>% mutate(model = "s0")
-
-# Unir todos los dataframes
-df_all <- bind_rows(df0, df1, df2, df3, df4)
-colnames(df_all) <- c("year", "exploitation_rate", "model")
-
-# Colores incluyendo s0
-colores <- c(
-  "s0" = "black",     # Azul destacado
-  "s1" = "#ca0020",     # Rojo destacado
-  "s2" = "#999999",     # Gris medio
-  "s3" = "#cccccc",     # Gris claro
-  "s4" = "#666666"      # Gris oscuro
-)
-
-# Graficar
-ggplot(df_all, aes(x = year, y = exploitation_rate, color = model)) +
-  geom_line() +
-  geom_point(size = 3, shape = 16) +
-  scale_color_manual(values = colores) +
-  scale_x_discrete(
-    breaks = seq(2000, 2023, by = 1)  # etiquetas cada año
-  ) +
-  labs(
-    title = "",
-    x = "",
-    y = "Exploitation Rate",
-    color = "Scenario"
-  ) +
-  xlim(1997, 2023) +
-  theme_bw() +
-  theme(
-    axis.text.x = element_text(angle = 90, 
-                               vjust = 0.5, 
-                               hjust = 1)  # texto vertical
-  )
-
-```
 
 ## Diagnosis and robustness
 
@@ -1149,7 +1091,7 @@ resid_all <- resid_all %>%
 
 <!-- Also, we can check density of residual distribution in Figure \@ref(fig:resldens) -->
 
-<!-- ```{r resldens, fig.width=10, fig.height=6, out.width="100%", fig.cap="Density of residual distribution by scenarios in krill model"} -->
+<!-- ```{r resldens, fig.width=10, fig.height=6, out.width="100%", fig.cap="Density of residual distribution by scenarios in wedge clam model"} -->
 <!-- ggplot(resid_all, aes(x = Obs - Exp, color = model)) + -->
 <!--   geom_density(alpha = 0.5) + -->
 <!--   facet_wrap(Fleet_name~type, scales = "free") + -->
@@ -1342,7 +1284,7 @@ rmse <-ggplot(dfrmse_long, aes(x = variable,
 Model performance differed across scenarios (Figure \@ref(fig:rmse3)). RMSE values (left panel) were lowest under s0 and increased progressively through s1–s4, with higher medians and greater variability at larger MCRS values. Scenario s3 (25 mm MCRS, reference case) showed intermediate RMSE values relative to the other scenarios. Residual distributions (right panel) were centered around zero in all cases, with similar overall patterns across scenarios.
 
 
-```{r rmse3, fig.cap="RMSE and Residual values for krill model evaluation across scenarios (s1.1-s1.4), highlighting precision and prediction errors."}
+```{r rmse3, fig.cap="RMSE and Residual values for wedge clam model evaluation across scenarios (s0-s4), highlighting precision and prediction errors."}
 ggarrange(rmse,
           pearson_plot,
           ncol=2)
@@ -1419,7 +1361,7 @@ Using `retro()` and `SSplotRetro()` functions, we obtain main results from the r
 
 Retrospective analysis for spawning biomass ar showing in (Figure \@ref(fig:retrossb)).
 
-```{r retrossb, fig.cap="Retrospective analysis for spawning biomass by scenario in krill"}
+```{r retrossb, fig.cap="Retrospective analysis for spawning biomass by scenario in wedge clam"}
 par(mfrow=c(2,3), mar=c(5,4,1,1)) 
 retro0 <- SSplotRetro(retroSummary0,
             add=T,
@@ -1931,155 +1873,6 @@ write.csv(diag_tidy, "../outputs/Model_Diagnosis_Results.csv", row.names = FALSE
 
 \pagebreak
 
-## Statistics analisys differences bewteen models
-
-To evaluate the residual behavior across model scenarios, we computed residuals as the difference between observed and expected values (`residual = Obs - Exp`). Basic statistics, including sample size (`n()`), mean (`mean()`), and standard deviation (`sd()`), were calculated for each combination of model and type. To test the normality of residuals, we applied the Shapiro-Wilk test (`shapiro.test()`) [@shapiro1965analysis], which is appropriate for small to moderate sample sizes. Temporal autocorrelation was assessed using the Ljung-Box test (`Box.test()` [@ljung1978measure] with `type = "Ljung-Box"` and `lag = 10`), evaluating the null hypothesis of independence across lags. To detect heteroscedasticity, we used the Breusch-Pagan test (`bptest()` from the `lmtest` package) [@breusch1979simple], fitting a linear model of residuals against year (`residual ~ Yr`) and testing for non-constant variance in the residuals. These diagnostics provide insight into the validity of model assumptions across different scenarios.
-
-
-```{r message=FALSE, warning=FALSE}
-resid_all <- resid_all %>%
-  mutate(residual = Obs - Exp)
-
-# Estadísticas básicas
-resid_stats <- resid_all %>%
-  dplyr::group_by(type, model) %>%
-  dplyr::summarise(
-    N = n(),
-    Mean = mean(residual, na.rm = TRUE),
-    SD = sd(residual, na.rm = TRUE),
-    .groups = "drop"
-  )
-
-# Shapiro-Wilk (normalidad)
-shapiro_p <- resid_all %>%
-  dplyr::group_by(type, model) %>%
-  dplyr::summarise(
-    shapiro_p = ifelse(n() > 3, shapiro.test(residual)$p.value, NA),
-    .groups = "drop"
-  )
-
-# Ljung-Box (autocorrelación temporal)
-ljung_p <- resid_all %>%
-  dplyr::group_by(type, model) %>%
-  dplyr::summarise(
-    ljung_p = ifelse(n() > 10, Box.test(residual, lag = 10, type = "Ljung-Box")$p.value, NA),
-    .groups = "drop"
-  )
-
-# Breusch-Pagan (heterocedasticidad)
-bp_p <- resid_all %>%
-  dplyr::group_by(type, model) %>%
-  dplyr::summarise(
-    bp_p = ifelse(n() > 3, lmtest::bptest(lm(residual ~ Yr, data = cur_data()))$p.value, NA),
-    .groups = "drop"
-  )
-
-```
-
-As shown in Table \@ref(tab:residualsummary), the residuals exhibit different statistical properties across model scenarios.
-
-
-```{r residualsummary, message=FALSE, warning=FALSE}
-tabla_stadisresumen <- resid_stats %>%
-  left_join(shapiro_p, by = c("type", "model")) %>%
-  left_join(ljung_p, by = c("type", "model")) %>%
-  left_join(bp_p, by = c("type", "model")) %>%
-  mutate(across(where(is.numeric), ~ round(.x, 5)))
-
-tabla_stadisresumen %>%
-  kbl(caption = "Summary statistics and residual diagnostic tests by type and model",
-      digits = 5,  # Redondeo a 5 decimales
-      align = "c",  # Centrado
-      booktabs = TRUE) %>%
-  kable_styling(bootstrap_options = c("striped", "hover"),
-                full_width = FALSE,
-                position = "center",
-                latex_options = "HOLD_position") %>%
-  row_spec(0, bold = TRUE) %>%  # Encabezados en negrita
-  column_spec(1, bold = TRUE)   # Primera columna en negrita (opcional)
-```
-
-\pagebreak
-
-Statistical differences between scenarios in terms of biomass and recruitment were evaluated using analysis of variance (ANOVA). The ANOVA tests whether the means of these variables differ significantly across the different model scenarios. The results are summarized in Table \@ref(tab:anovaresults). Used `tabla_resumen`object in the previous section that contains the mean values of key population indicators (SSB, Recruitment, Depletion, SPRratio) for each scenario.
-
-```{r anovaresults, message=FALSE, warning=FALSE, fig.cap ="ANOVA results for key population indicators"}
-variables <- unique(tabla_resumen$Variable)
-
-models <- lapply(variables, function(var) {
-  aov(Media ~ Scenario, data = filter(tabla_resumen, Variable == var))
-})
-
-names(models) <- variables
-
-ms_table <- modelsummary(models, statistic = "p.value", 
-                         output = "data.frame") %>%
-  select(-part)
-
-ms_table %>%
-  kable(caption = "ANOVA results for key population indicators", 
-        digits = 2) %>%
-  kable_styling(full_width = FALSE,
-                position = "center",
-                bootstrap_options = c("striped", "hover"))
-
-```
-The ANOVA results show that the impact of scenarios differs across variables. SSB (Spawning Stock Biomass) is highly significantly affected by scenario (p < 0.001), with scenarios explaining 33% of its variation, indicating a strong effect. Recruitment and SPRratio also show significant differences between scenarios (p = 0.008 and p = 0.026, respectively), but the proportion of variance explained is modest (around 9–10%). In contrast, Depletion does not differ significantly between scenarios (p = 0.061), and only 7% of its variation is explained, suggesting a minimal effect. Overall, scenarios have the strongest influence on SSB, moderate effects on Recruitment and SPRratio, and little impact on Depletion.
-
-
-Statistical summary differences in population variables between scenarios in Figure \@ref(fig:anovaplots). Linear regression lines with confidence intervals are overlaid on the scatter plots to illustrate trends across scenarios. The regression statistics (intercept, slope, p-value) are annotated on each plot to quantify the strength and significance of these trends.
-
-
-```{r anovaplots, message=FALSE, fig.height=4, fig.width=8, out.width="100%", fig.cap="Trends in population indicators across scenarios with linear regression fits"}
-tabla_resumen <- tabla_resumen %>%
-  mutate(Scenario_num = as.numeric(factor(Scenario, levels = c("s0","s1","s2","s3","s4"))))
-
-variables <- unique(tabla_resumen$Variable)
-
-plots <- list()
-
-colors_scenario <- c("s0" = "black",
-                       "s1" = "#cccccc",  
-                                 "s2" = "#999999",     
-                                 "s3" = "#ca0020",  
-                                 "s4" = "#666666")
-
-for (var in variables) {
-  df_var <- filter(tabla_resumen, Variable == var)
-  
-  fit <- lm(Media ~ Scenario_num, data = df_var)
-  intercept <- coef(fit)[1]
-  slope <- coef(fit)[2]
-  pval <- summary(fit)$coefficients[2,4]
-  
-  p <- ggplot(df_var, aes(x = Scenario_num, y = Media, color = Scenario)) +
-    geom_point(size = 2, alpha = 0.7) +
-    geom_smooth(method = "lm", se = TRUE, color = "black") +
-    scale_x_continuous(breaks = 1:5, labels = c("s0","s1","s2","s3","s4")) +
-    scale_color_manual(values = colors_scenario) +
-    labs(x = "Scenario", y = var, title = var) +
-    annotate("text", x = 2.5, y = max(df_var$Media)*0.9,
-             label = paste0("Intercept = ", round(intercept,2),
-                            "\nSlope = ", round(slope,2),
-                            "\nP-value = ", signif(pval,3)),
-             color = "blue", hjust = 0.5, size=3) +
-    theme(legend.position =  "none") +
-    theme_bw()
-  
-  plots[[var]] <- p
-}
-
-plots_noleg <- lapply(plots[c( "Recruitment",
-                               "SSB", 
-                               "Depletion")], 
-                      function(p) p + 
-                        theme(legend.position = "none"))
-
-ggarrange(plotlist = plots_noleg,
-          ncol = 3, nrow = 1)
-ggsave(filename = "../Fig/anova_scene.jpeg", width = 8, height = 3, dpi = 300)
-```
-
 
 ## Final table
 
@@ -2090,11 +1883,9 @@ Final summary table (Table \@ref(tab:modelsummary)) with key metrics for each sc
 extract_metrics <- function(model, name, ref_model = NULL){
   
   # Valores SSB y Depletion en 2024 (último año de la serie)
-  ssb2024   <- model$sprseries$SSB[20]
-  deple2024 <- model$sprseries$Deplete[20]
-  BBMSY     <- model$Kobe$B.Bmsy[20]
-  FFMSY     <- model$Kobe$F.Fmsy[20]
-  bio2024   <- model$timeseries$Bio_all[20]
+  ssb2024   <- tail(model$sprseries$SSB, 1)
+  deple2024 <- tail(model$sprseries$Deplete, 1)
+  bio2024   <- tail(model$timeseries$Bio_all, 1)
   ratiossb  <- model$sprseries$SSBfished_eq[20] / model$SBzero
   currentF  <- model$timeseries$`F:_1`[20]
   catchpre  <- model$exploitation[20, 7]
@@ -2125,7 +1916,6 @@ extract_metrics <- function(model, name, ref_model = NULL){
     Scenario           = name,
     SSB2024            = ssb2024,
     Depletion2024      = deple2024,
-    B_Bmsy             = BBMSY,
     Decline5yr_pct     = decline_pct,
     CV_Recruitment     = cv_recruit,
     LowRecruitment_pct = low_recruit_pct,
@@ -2156,13 +1946,12 @@ res_final <- bind_rows(metrics_list)
 
 # Etiquetas legibles para las métricas
 metric_labels <- c(
-  SSB2024            = "SSB 2024 (t)",
-  Depletion2024      = "Depletion 2024 (B/B0)",
-  B_Bmsy             = "B/Bmsy",
+  SSB2024            = "SSB 2023 (t)",
+  Depletion2024      = "Depletion 2023 (B/B0)",
   Decline5yr_pct     = "SSB decline last 5 yr (%)",
   CV_Recruitment     = "CV Recruitment (%)",
   LowRecruitment_pct = "Years below ref. P25 (%)",
-  Bio2024            = "Total biomass 2024 (t)"
+  Bio2024            = "Total biomass 2023 (t)"
 )
 
 res_wide <- res_final %>%
