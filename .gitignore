@@ -27,6 +27,9 @@ Suppl_Mat_3_files/
 *tex
 *log
 *sty
+*.bak_*
+_to_delete/
+.DS_Store
 
 # Ignorar todo dentro de EM
 EM/**

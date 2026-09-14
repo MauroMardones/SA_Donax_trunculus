@@ -33,7 +33,7 @@ knitr::opts_chunk$set(message = FALSE,
                       fig.align = 'center',
                       fig.pos = "H",
                       dev = 'jpeg',
-                      dpi = 300,
+                      dpi = 500,
                       fig.width = 6,     
                       fig.height = 4,     # alto en pulgadas
                       out.width = "100%")
@@ -168,7 +168,7 @@ The dynamics are modeled by a Beverton-Holt type recruitment relationship. The r
 
 ## Initial model conditioning (Reference model)
 
-Spawning biomass was estimated at the beginning of the year, while recruitment was considered a dual event occurring around June and at the end of the year. Recruitment estimation included a diffuse stock-recruitment relationship (steepness = 0.7), and recruitment variability was modeled as deviations from the unfished recruitment level `R0`, assuming 2004 as the initial year (Table \@ref(tab:Tab1).
+Spawning biomass was estimated at the beginning of the year, while recruitment was a single annual spawning pulse is assumed in June. Recruitment estimation included a diffuse stock-recruitment relationship (steepness = 0.7), and recruitment variability was modeled as deviations from the unfished recruitment level `R0`, assuming 2004 as the initial year (Table \@ref(tab:Tab1).
 
 Fishing mortality was estimated as the simple average of the `F` values for age classes 1 and 2, which in the model corresponds to option 5 of the `hybrid F method` recommended in SS3 [@Methot2013]. Density was assumed as a proxy for estimated biomass [@Caddy2004], derived from population surveys, and considered proportional to the vulnerable biomass of the stock, with catchability (`q`) estimated within the model. The `q` parameters were estimated from initial values specified in Table \@ref(tab:Tab1), using both population monitoring and commercial data. All selectivity patterns, which relate observed length compositions from the commercial fleet and surveys to the population dynamics, were estimated using a logistic function. The parameters `p1` (length at the inflection point) and `p2` (length at 95% selection) were estimated by the model from initial values specified in Table \@ref(tab:Tab1).
 
@@ -233,7 +233,7 @@ The initial fishing mortality for the wedge clam fishery is estimated, bounded b
 Five scenarios in which selectivity is fixed in the assessment model to match the same means (22 mm to 26 mm by 1mm), while retaining the original input data (Figure \@ref(fig:selfix)).
 
 ```{r selfix, echo = FALSE, fig.height=3, fig.width=8, fig.cap="Scenarios of fishery selectivity fixed tested in stock assessment modelling for wedge clam in Gulf of Cádiz"}
-# Función logística de selectividad / madurez
+# Logistic selectivity / maturity function
 logistic_selectivity <- function(length, L50, slope) {
   1 / (1 + exp(-slope * (length - L50)))
 }
@@ -246,19 +246,19 @@ slope <- 10.0  # Pendiente fija
 # Diccionario L50 -> Escenario
 L50_map <- c("22"="s0","23"="s1","24"="s2","25"="s3","26"="s4")
 
-# Datos de selectividad con etiqueta de escenario
+# Selectivity data with scenario label
 selectivity_data <- expand.grid(length = lengths, L50 = L50_values) %>%
   dplyr::mutate(selectivity = logistic_selectivity(length, L50, slope),
          Scenario = factor(L50_map[as.character(L50)],
                            levels = c("s0","s1","s2","s3","s4")))
 
-# Crear datos de madurez con etiqueta
+# Create maturity data with label
 maturity_data <- data.frame(
   length = lengths,
   maturity = logistic_selectivity(lengths, L50 = 10.8, slope = 2.0),
-  Scenario = "Maturity (L50=10.8 mm)"   # para que aparezca en la leyenda
+  Scenario = "Maturity (L50=10.8 mm)"   # so it appears in the legend
 )
-set.seed(123) # para reproducibilidad
+set.seed(123) # for reproducibility
 hist_data <- data.frame(length = rnorm(1000, mean = 24, sd = 5))
 hist_counts <- hist(hist_data$length, breaks = seq(0, 45, by = 1), plot = FALSE)
 hist_df <- data.frame(
@@ -297,7 +297,7 @@ selfix <- ggplot() +
                "s2" = "#999999",     
                "s3" = "#ca0020",  
                "s4" = "#666666",
-               "Maturity (L50=10.8 mm)" = "grey"),   # color para madurez
+               "Maturity (L50=10.8 mm)" = "grey"),   # color for maturity
     labels = c(esc_labels, "Maturity (L50=10.8 mm)")
   ) +
   theme(
@@ -314,7 +314,7 @@ ggsave(filename = file.path(fig_path, "Scenarios.jpeg"),
        width = 8,
        height = 3.5,
        units = "in",
-       dpi = 300)
+       dpi = 500)
 ```
 
 This dual approach allows for evaluating the effect of hypothetical changes in population structure (e.g., as a result of shifting MCRS), and the influence of assuming specific selectivity patterns in the assessment model, independent of actual data structure. By combining observed and simulated datasets, this strategy supports a robust evaluation of how assumed biological structure and model assumptions interact, particularly regarding exploitation patterns and size-based selectivity in this artisanal fishery. Total set of scenario testes is displayed in Table \@ref{tab:Tab2}.
@@ -428,21 +428,21 @@ Length compositions in Figure \@ref(fig:length)
 ```{r length, warning=FALSE, message=FALSE, fig.cap="Length compositions used in the stock assessment model for wedge clam in Gulf of Cádiz"}
 dat_long <- dat3$lencomp %>% 
   pivot_longer(cols = starts_with("l"),  
-               names_to = "Talla",  
-               values_to = "Frecuencia") %>% 
-  dplyr::mutate(Talla = as.numeric(sub("l", "", Talla))) %>%  
+               names_to = "Length",  
+               values_to = "Frequency") %>% 
+  dplyr::mutate(Length = as.numeric(sub("l", "", Length))) %>%  
   dplyr::mutate(fleet = dplyr::recode(fleet,
                                       `1` = "FISHERY",
                                       `2` = "SURVEY")) %>%
   dplyr::mutate(fleet = factor(fleet, levels = c("FISHERY", 
                                                  "SURVEY")))
 
-dat_plot <- dat_long %>% filter(Frecuencia > 0)
+dat_plot <- dat_long %>% filter(Frequency > 0)
 
 
-lengyh1 <- ggplot(dat_long, aes(x = Talla, 
+lengyh1 <- ggplot(dat_long, aes(x = Length, 
                      y = factor(year),
-                     height = Frecuencia, 
+                     height = Frequency, 
                      group = year,
                      fill = factor(year))) +
   geom_density_ridges(stat = "identity", 
@@ -455,7 +455,7 @@ lengyh1 <- ggplot(dat_long, aes(x = Talla,
     geom_vline(xintercept = 2.5, linetype = 
                "dotted", color = "black", size = 1) +
   facet_wrap(~ fleet) +
-  labs(x = "", y = "", fill = "Año") +
+  labs(x = "", y = "", fill = "Year") +
   theme_few() +
   theme(legend.position = "none")
 ggsave(filename = "../Fig/Length_compositions_wedge_clam.jpg",
@@ -463,7 +463,7 @@ ggsave(filename = "../Fig/Length_compositions_wedge_clam.jpg",
        width = 8,
        height = 5,
        units = "in",
-       dpi = 300)
+       dpi = 500)
 ```
 
 
@@ -495,7 +495,7 @@ indexplot <- ggplot(dat3_std, aes(x = year,
   facet_wrap(~index, scales = "free_y", ncol = 5) +
   scale_color_manual(values = c("FISHERY" = '#1b9e77', 
                                 "SURVEY" = '#d95f02')) + 
-  scale_x_continuous(breaks = unique(dat3_std$year)) +  # mostrar todos los años
+  scale_x_continuous(breaks = unique(dat3_std$year)) +  # show all years
   theme_minimal() +
   theme(legend.position = "top",
         axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),  # vertical
@@ -521,12 +521,13 @@ The model allows for the estimation of various population-level variables, which
 
 extract_vars <- function(model, scen_name) {
   model$derived_quants %>%
-    filter(str_detect(Label, "^(Recr_|SSB_|SPRratio_|Bratio_)")) %>%
+    filter(str_detect(Label, "^(Recr_|SSB_|SPRratio_|Bratio_|F_[0-9])")) %>%
     mutate(Variable = case_when(
       str_detect(Label, "^Recr_") ~ "Recruitment",
       str_detect(Label, "^SSB_") ~ "SSB",
       str_detect(Label, "^SPRratio_") ~ "SPRratio",
-      str_detect(Label, "^Bratio_") ~ "Depletion"
+      str_detect(Label, "^Bratio_") ~ "Depletion",
+      str_detect(Label, "^F_[0-9]") ~ "F"
     ),
     Year = as.numeric(str_extract(Label, "[0-9]{4}")),
     Scenario = scen_name) %>%
@@ -557,14 +558,17 @@ tabla_resumen_texto <- tabla_resumen %>%
     values_from = Media_SD,
     names_sep = "_"
   )
+
+
+
 ```
 Main variables population by scenario (Figure \@ref(fig:popvar2))
 
-```{r popvar2, fig.height=4, fig.width=9, fig.cap="Time series of different populations variables"}
-# Función de gráfico genérica
-# 1) Crear datos relativos a la media, manteniendo tus colores/escenarios
-# Relativo a la media para todas excepto Depletion
-# Escalar 0-1 para todas excepto Depletion (que queda absoluta)
+```{r popvar2, fig.height=6, fig.width=6, out.width="75%",   fig.cap="Time series of different populations variables"}
+# Generic plotting function
+# 1) Create data relative to the mean, keeping your colors/scenarios
+# Relative to the mean for all except Depletion
+# Scale 0-1 for all except Depletion (kept on absolute scale)
 all_df_rel <- all_df %>%
   dplyr::group_by(Scenario, Variable) %>%
   dplyr::mutate(
@@ -585,30 +589,31 @@ all_df_rel <- all_df %>%
   dplyr::ungroup() %>%
   dplyr::select(-min_ref, -max_ref, -range_ref)
 
+scen_colors <- c("s0" = "#000000", "s1" = "#cccccc", "s2" = "#999999",
+                  "s3" = "#ca0020", "s4" = "#666666")
+scen_linetype <- c("s0" = "solid", "s1" = "dashed", "s2" = "dotted",
+                    "s3" = "solid", "s4" = "dotdash")
+
 plot_var <- function(df, var_name) {
   y_lab <- ifelse(var_name == "Depletion",
                   "Depletion",
                   paste0(var_name, " (Relative)"))
 
   p <- ggplot(df %>% filter(Variable == var_name),
-              aes(x = Year, y = Value, color = Scenario, fill = Scenario)) +
-    geom_line(linewidth = 1) +
-    geom_ribbon(aes(ymin = Value - sd, ymax = Value + sd), alpha = 0.2, color = NA) +
+              aes(x = Year, y = Value, color = Scenario, fill = Scenario,
+                  linetype = Scenario)) +
+    geom_ribbon(aes(ymin = Value - sd, ymax = Value + sd), alpha = 0.15, color = NA) +
+    geom_line(linewidth = 0.9) +
     labs(y = y_lab, x = "") +
-    scale_color_manual(values = c("s0" = "#000000",
-                                  "s1" = "#cccccc",
-                                  "s2" = "#999999",
-                                  "s3" = "#ca0020",
-                                  "s4" = "#666666")) +
-    scale_fill_manual(values = c("s0" = "#000000",
-                                 "s1" = "#cccccc",
-                                 "s2" = "#999999",
-                                 "s3" = "#ca0020",
-                                 "s4" = "#666666")) +
+    scale_color_manual(values = scen_colors) +
+    scale_fill_manual(values = scen_colors) +
+    scale_linetype_manual(values = scen_linetype) +
+    scale_x_continuous(breaks = seq(2004, 2023, 1), limits = c(2004, 2023)) +
     theme_bw() +
     theme(legend.position = "bottom",
-          axis.text.x = element_text(angle = 90, hjust = 1)) +
-    xlim(2004, 2023)
+          axis.text.x = element_text(angle = 90, hjust = 1),
+          panel.grid.major.x = element_line(color = "grey85", linewidth = 0.3),
+          panel.grid.minor.x = element_blank())
 
   if (var_name != "Depletion") {
     p <- p + coord_cartesian(ylim = c(0, 1))
@@ -616,12 +621,8 @@ plot_var <- function(df, var_name) {
 
   if (var_name == "Depletion") {
     p <- p +
-      geom_hline(yintercept = 0.4,
-                 linetype = "dashed",
-                 color = "black") +
-      geom_hline(yintercept = 0.2,
-                 linetype = "dashed", 
-                 color = "black")
+      geom_hline(yintercept = 0.4, linetype = "dashed", color = "black") +
+      geom_hline(yintercept = 0.2, linetype = "dashed", color = "black")
   }
 
   p
@@ -633,24 +634,82 @@ plot_recr <- plot_var(all_df_rel, "Recruitment")
 plot_ssb  <- plot_var(all_df_rel, "SSB")
 plot_spr  <- plot_var(all_df_rel, "SPRratio")
 plot_depl <- plot_var(all_df_rel, "Depletion")
+plot_f    <- plot_var(all_df_rel, "F")
 
 ggarrange(plot_recr,
           plot_ssb,
-          # plot_spr,
           plot_depl,
-          ncol = 3, nrow = 1,
+          plot_f,
+          # plot_spr,
+          ncol = 2, nrow = 2,
           common.legend = TRUE, legend = "bottom") # save
+
 ggsave(filename = "../Fig/summary_variables_10.jpeg",
-       width = 10,
-       height = 3,
+       width = 6,
+       height = 6,
        units = "in",
-       dpi = 300)
+       dpi = 500)
+
 
 ```
 
+
+```{r eval=FALSE, echo=FALSE}
+# Generic plotting function
+scen_colors <- c("s0" = "#000000", "s1" = "#cccccc", "s2" = "#999999",
+                  "s3" = "#ca0020", "s4" = "#666666")
+scen_linetype <- c("s0" = "solid", "s1" = "dashed", "s2" = "dotted",
+                    "s3" = "solid", "s4" = "dotdash")
+
+plot_var <- function(df, var_name) {
+  y_lab <- var_name
+
+  p <- ggplot(df %>% filter(Variable == var_name),
+              aes(x = Year, y = Value, color = Scenario, fill = Scenario,
+                  linetype = Scenario)) +
+    geom_ribbon(aes(ymin = Value - sd, ymax = Value + sd), alpha = 0.15, color = NA) +
+    geom_line(linewidth = 0.9) +
+    labs(y = y_lab, x = "") +
+    scale_color_manual(values = scen_colors) +
+    scale_fill_manual(values = scen_colors) +
+    scale_linetype_manual(values = scen_linetype) +
+    scale_x_continuous(breaks = seq(2004, 2023, 1), limits = c(2004, 2023)) +
+    theme_bw() +
+    theme(legend.position = "bottom",
+          axis.text.x = element_text(angle = 90, hjust = 1),
+          panel.grid.major.x = element_line(color = "grey85", linewidth = 0.3),
+          panel.grid.minor.x = element_blank())
+
+  if (var_name == "Depletion") {
+    p <- p +
+      geom_hline(yintercept = 0.4, linetype = "dashed", color = "black") +
+      geom_hline(yintercept = 0.2, linetype = "dashed", color = "black")
+  }
+
+  p
+}
+
+# Graficar
+plot_recr <- plot_var(all_df, "Recruitment")
+plot_ssb  <- plot_var(all_df, "SSB")
+plot_spr  <- plot_var(all_df, "SPRratio")
+plot_depl <- plot_var(all_df, "Depletion")
+plot_f    <- plot_var(all_df, "F")
+
+ggarrange(plot_recr,
+          plot_ssb,
+          plot_depl,
+          plot_f,
+          # plot_spr,
+          ncol = 2, nrow = 2,
+          common.legend = TRUE, legend = "bottom")
+
+```
+
+
 Mean and quantile of Main Population Variables per Scenario for Wedge Clam in Figure \@ref(fig:summaryplot)
 
-```{r summaryplot, out.width="100%", warning=FALSE, message=FALSE, fig.cap="Distribution of population variables (Recruitment, SSB, Depletion) across MCRS scenarios for wedge clam"}
+```{r summaryplot, out.width="75%",  fig.height=6, fig.width=6, warning=FALSE, message=FALSE, fig.cap="Distribution of population variables (Recruitment, SSB, Depletion) across MCRS scenarios for wedge clam"}
 
 summary_df <- all_df %>%
   dplyr::group_by(Scenario, Variable) %>%
@@ -659,7 +718,8 @@ summary_df <- all_df %>%
 
 variables_to_plot <- c("Recruitment",
                        "SSB",
-                       "Depletion")
+                       "Depletion",
+                       "F")
 
 all_df_filtered <- all_df %>%
   dplyr::filter(Variable %in% variables_to_plot) %>%
@@ -678,13 +738,13 @@ summarybox <- ggplot(all_df_filtered,
   geom_point(data = summary_df_filtered,
              aes(x = Scenario, y = mean_val),
              color = "black", size = 3) +
-  facet_wrap(~ Variable, scales = "free_y", ncol = 3) +
+  facet_wrap(~ Variable, scales = "free_y", ncol = 2) +
   scale_fill_manual(values = c("s0" = "#000000",
                                "s1" = "#cccccc",
                                "s2" = "#999999",
                                "s3" = "#ca0020",
                                "s4" = "#666666")) +
-  theme_minimal() +
+  theme_bw() +
   theme(legend.position = "none",
         axis.text.x = element_text(angle = 90,
                                    hjust = 1))
@@ -694,23 +754,23 @@ summarybox
 Table with diferences
 
 ```{r}
-anio_referencia <- 2023
+reference_year <- 2023
 
-# Obtener datos del año 2023 para todos los escenarios
-datos_2023 <- all_df %>%
-  filter(Year == anio_referencia, Variable == "SSB") %>%
+# Get 2023 data for all scenarios
+data_2023 <- all_df %>%
+  filter(Year == reference_year, Variable == "SSB") %>%
   select(Scenario, Value, sd)
 
-# Obtener el valor de referencia (s3 = 25mm)
-valor_referencia <- datos_2023 %>%
+# Get the reference value (s3 = 25mm)
+reference_value <- data_2023 %>%
   filter(Scenario == "s3") %>%
   pull(Value)
 
-# Crear tabla con diferencias
-tabla_comparacion <- datos_2023 %>%
+# Create table with differences
+comparison_table <- data_2023 %>%
   mutate(
-    # Etiquetas de escenarios
-    Escenario = case_when(
+    # Scenario labels
+    Scenario_label = case_when(
       Scenario == "s0" ~ "22mm",
       Scenario == "s1" ~ "23mm", 
       Scenario == "s2" ~ "24mm",
@@ -718,24 +778,24 @@ tabla_comparacion <- datos_2023 %>%
       Scenario == "s4" ~ "26mm",
       TRUE ~ Scenario
     ),
-    # Calcular diferencias
-    Diferencia_t = Value - valor_referencia,
-    Diferencia_porcentaje = ((Value - valor_referencia) / valor_referencia) * 100,
+    # Calculate differences
+    Diff_t = Value - reference_value,
+    Diff_pct = ((Value - reference_value) / reference_value) * 100,
     # Redondear valores
     SSB = round(Value, 2),
     SD = round(sd, 2),
-    Diferencia_t = round(Diferencia_t, 2),
-    Diferencia_porcentaje = round(Diferencia_porcentaje, 2)
+    Diff_t = round(Diff_t, 2),
+    Diff_pct = round(Diff_pct, 2)
   ) %>%
-  select(Escenario, SSB, SD, Diferencia_t, Diferencia_porcentaje) %>%
-  arrange(Escenario)
+  select(Scenario_label, SSB, SD, Diff_t, Diff_pct) %>%
+  arrange(Scenario_label)
 
 
-# Crear tabla formateada con kableExtra (opcional)
-tabla_formateada <- tabla_comparacion %>%
+# Create formatted table with kableExtra (optional)
+formatted_table <- comparison_table %>%
   kable(
-    col.names = c("Escenario", "SSB (t)", "SD (t)", "Diferencia (t)", "Diferencia (%)"),
-    caption = "Comparación de SSB con escenario 25mm - Año 2023",
+    col.names = c("Scenario", "SSB (t)", "SD (t)", "Difference (t)", "Difference (%)"),
+    caption = "SSB comparison with the 25mm scenario - Year 2023",
     align = c("c", "c", "c", "c", "c")
   ) %>%
   kable_styling(
@@ -743,10 +803,9 @@ tabla_formateada <- tabla_comparacion %>%
     full_width = FALSE,
     position = "center"
   ) %>%
-  row_spec(which(tabla_comparacion$Escenario == "25mm"), 
+  row_spec(which(comparison_table$Scenario_label == "25mm"), 
            bold = TRUE, background = "#f0f0f0")
 
-tabla_comparacion
 #write.csv(tabla_comparacion, "tabla_SSB_dif.csv")
 ```
 
@@ -798,7 +857,7 @@ SSplotComparisons(summaryoutput1_4,
 To evaluate the temporal correlation structure of wedge clam recruitment under different model configurations, we performed an Autocorrelation Function (ACF) analysis (Figure \@ref(fig:acf)). The ACF measures the correlation between observations at different time lags, helping to assess whether recruitment estimates exhibit persistence or randomness across time.
 
 ```{r acf, fig.height=3, fig.width=8, out.width="100%", fig.cap="Autocorrelation in Recruit by scenario"}
-# Predicciones de reclutamiento
+# Recruitment predictions
 recs0 <- base.model0$recruit$pred_recr
 recs1 <- base.model1$recruit$pred_recr
 recs2 <- base.model2$recruit$pred_recr
@@ -822,7 +881,7 @@ p4 <- ggAcf(recs4) +
   ggtitle("s4") +
   theme_few()
 
-# Combinar todos los gráficos
+# Combine all plots
 ggpubr::ggarrange(p0, 
                   p1, 
                   p2, p3, 
@@ -858,7 +917,7 @@ These metrics allow us to analyze both the productivity and the temporal dynamic
 Figure \@ref(fig:prod) illustrates the relationship between productivity (Recruitment/SSB) and relative spawning biomass (SSB/SSB_virgin) across different scenarios. Each point represents a year within a scenario, colored by the scenario to which it belongs. The plot highlights how productivity varies with changes in spawning biomass, providing insights into the stock-recruitment dynamics under different management strategies.
 
 ```{r prod, warning=FALSE, message=FALSE, fig.cap="Productivity (ratio Recruitment SSB) vs. Relative Spawning Biomass (ratio SSB SSBvirgin) by scenario"}
-# Añadimos s0 al listado de escenarios
+# Add s0 to the scenario list
 escenarios <- list(
   s0 = base.model0$SPAWN_RECR_CURVE,  # nuevo escenario
   s1 = base.model1$SPAWN_RECR_CURVE,
@@ -890,7 +949,7 @@ colores_escenarios <- c(
 # Graficamos
 prod <- ggplot(resultados, aes(x = `SSB/SSB_virgin`, y = Productividad, color = Scenario)) +
   geom_point(size = 1.1, alpha = 0.7) +
-  # Agregar puntos del s1 y s0 encima para destacarlos más
+  # Add s1 and s0 points on top to make them stand out more
   geom_point(data = filter(resultados, Scenario %in% c("s1", "s0")), 
              aes(x = `SSB/SSB_virgin`, y = Productividad, color = Scenario), 
              size = 1.3, alpha = 1) +
@@ -931,7 +990,7 @@ The convergence criterion used for model calibration is set to a final threshold
 Figure \@ref(fig:lengthexp) illustrates the expected length distributions over time for fleet 1 (COMERCIAL) across different scenarios. The ridgeline plots display the expected length frequencies (Exp) for each year, with the x-axis representing length bins (Bin) and the y-axis representing years (Yr). Each panel corresponds to a different scenario, allowing for a comparative visualization of how length distributions evolve under varying management strategies. The red points indicate the weighted mean length for each year, providing a summary measure of central tendency within the length distributions. Additionally, vertical red lines denote the Minimum Conservation Reference Size (MCRS) for each scenario, highlighting how changes in MCRS influence the observed length structure of the population over time.
 
 ```{r lengthexp, fig.height=4, fig.width=12, out.width="100%", fig.cap="Expected length distribution by scenario and fleet"}
-# Preparar los datos por escenario y flota 1
+# Prepare data by scenario and fleet 1
 lend0 <- base.model0$lendbase %>%
   filter(Fleet == 1) %>% mutate(escenario = "s0")
 lend1 <- base.model1$lendbase %>% 
@@ -943,15 +1002,15 @@ lend3 <- base.model3$lendbase %>%
 lend4 <- base.model4$lendbase %>% 
   filter(Fleet == 1) %>% mutate(escenario = "s4")
 
-# Combinar todos los escenarios
+# Combine all scenarios
 lend_all <- bind_rows(lend0, lend1, lend2, lend3, lend4)
 
-# Calcular la talla media ponderada específica por año y escenario
+# Calculate the weighted mean length specific to year and scenario
 mean_lengths <- lend_all %>%
   dplyr::group_by(Yr, escenario) %>%
   dplyr::summarise(mean_bin = weighted.mean(Bin, Exp), .groups = "drop")
 
-# Definir las tallas mínimas por escenario (líneas verticales)
+# Define minimum sizes per scenario (vertical lines)
 vlines <- data.frame(
   escenario = c("s0", "s1", "s2", "s3 (Ref Model)", "s4"),
   xintercept = c(2.2, 2.3, 2.4, 2.5, 2.6)  # ajusta valores según corresponda
@@ -1062,7 +1121,7 @@ cpue_df <- cpue_resid %>%
     Obs = Obs,
     Exp = Exp,
     model = model,
-    Fleet_name = as.character(Fleet_name),  # Asegura que es character
+    Fleet_name = as.character(Fleet_name),  # Ensure it is character
     type = "Index"
   )
 
@@ -1072,7 +1131,7 @@ len_df <- len_resid %>%
     Obs = Obs,
     Exp = Exp,
     model = model,
-    Fleet_name = as.character(Fleet),  # Lo convertimos para que combine bien
+    Fleet_name = as.character(Fleet),  # Convert it so it merges correctly
     type = "Length"
   )
 
@@ -1084,7 +1143,7 @@ resid_all <- resid_all %>%
          Fleet_name = dplyr::case_when(
            Fleet_name == 1 ~ "Poblational",
            Fleet_name == 2 ~ "Comercial",
-           TRUE ~ Fleet_name  # mantiene los nombres ya correctos
+           TRUE ~ Fleet_name  # keeps the already-correct names
          ))
 
 ```
@@ -1395,6 +1454,41 @@ retro4 <- SSplotRetro(retroSummary4,
             subplots = c("SSB"))
 ```
 
+Retrospective analysis for fishing mortality ar showing in (Figure \@ref(fig:retrof)).
+
+```{r retrof, fig.cap="Retrospective analysis for F by scenario in wedge clam"}
+par(mfrow=c(2,3), mar=c(5,4,1,1)) 
+retro0 <- SSplotRetro(retroSummary0,
+            add=T,
+            forecast = F,
+            legend = T,
+            verbose=F,
+            subplots = c("F"))
+retro1 <- SSplotRetro(retroSummary1,
+            add=T,
+            forecast = F,
+            legend = T,
+            verbose=F,
+            subplots = c("F"))
+retro2 <- SSplotRetro(retroSummary2,
+            add=T,
+            forecast = F,
+            legend = T,
+            verbose=F,
+            subplots = c("F"))
+retro3 <- SSplotRetro(retroSummary3,
+            add=T,
+            forecast = F,
+            legend = T,
+            verbose=F,
+            subplots = c("F"))
+retro4 <- SSplotRetro(retroSummary4,
+            add=T,
+            forecast = F,
+            legend = T,
+            verbose=F,
+            subplots = c("F"))
+```
 
 
 ```{r}
@@ -1580,7 +1674,7 @@ tablebias3a <- SShcbias(retroSummary3,quant="F",verbose=F)
 tablebias4 <- SShcbias(retroSummary4,quant="SSB",verbose=F)
 tablebias4a <- SShcbias(retroSummary4,quant="F",verbose=F)
 
-# Modelo s0
+# Model s0
 diag0 <- data.frame(
   Scenario = "s0",
   Convergency = base.model0$maximum_gradient_component,
@@ -1591,13 +1685,13 @@ diag0 <- data.frame(
   Length_comp_like = base.model0$likelihoods_used$values[rownames(base.model0$likelihoods_used) == "Length_comp"],
   RMSE_length = rmse0l$RMSE.perc[rmse0l$indices == "Combined"],
   MASE = mean(hci0$MASE, na.rm = TRUE),
-  Retro_Rho_ssb = tablebias00[5, 3],
+  Retro_Rho_ssb = tablebias00[6, 3],
   # Forecast_Rho_ssb = tablebias01[5, 4],
   # Forecast_Rho_f = tablebias01a[5, 3],
-  Retro_Rho_f = tablebias00a[5, 4]
+  Retro_Rho_f = tablebias00a[6, 3]
 )
 
-# Modelo s1.1
+# Model s1.1
 diag1 <- data.frame(
   Scenario = "s1",
   Convergency = base.model1$maximum_gradient_component,
@@ -1608,13 +1702,13 @@ diag1 <- data.frame(
   Length_comp_like = base.model1$likelihoods_used$values[rownames(base.model1$likelihoods_used) == "Length_comp"],
   RMSE_length = rmse1l$RMSE.perc[rmse1l$indices == "Combined"],
   MASE = mean(hci1$MASE, na.rm = TRUE),
-  Retro_Rho_ssb = tablebias01[5, 3],
+  Retro_Rho_ssb = tablebias01[6, 3],
   # Forecast_Rho_ssb = tablebias01[5, 4],
   # Forecast_Rho_f = tablebias01a[5, 3],
-  Retro_Rho_f = tablebias01a[5, 4]
+  Retro_Rho_f = tablebias01a[6, 3]
 )
 
-# Modelo s2
+# Model s2
 diag2 <- data.frame(
   Scenario = "s2",
   Convergency = base.model2$maximum_gradient_component,
@@ -1625,13 +1719,13 @@ diag2 <- data.frame(
   Length_comp_like = base.model2$likelihoods_used$values[rownames(base.model2$likelihoods_used) == "Length_comp"],
   RMSE_length = rmse2l$RMSE.perc[rmse2l$indices == "Combined"],
   MASE = mean(hci2$MASE, na.rm = TRUE),
-  Retro_Rho_ssb = tablebias2[5, 3],
+  Retro_Rho_ssb = tablebias2[6, 3],
   # Forecast_Rho_ssb = tablebias2[5, 4],
   # Forecast_Rho_f = tablebias2a[5, 3],
-  Retro_Rho_f = tablebias2a[5, 4]
+  Retro_Rho_f = tablebias2a[6, 3]
 )
 
-# Modelo s3
+# Model s3
 diag3 <- data.frame(
   Scenario = "s3",
   Convergency = base.model3$maximum_gradient_component,
@@ -1642,13 +1736,13 @@ diag3 <- data.frame(
   Length_comp_like = base.model3$likelihoods_used$values[rownames(base.model3$likelihoods_used) == "Length_comp"],
   RMSE_length = rmse3l$RMSE.perc[rmse3l$indices == "Combined"],
   MASE = mean(hci3$MASE, na.rm = TRUE),
-  Retro_Rho_ssb = tablebias3[5, 3],
+  Retro_Rho_ssb = tablebias3[6, 3],
   #Forecast_Rho_ssb = tablebias3[5, 4],
   #Forecast_Rho_f = tablebias3a[5, 3],
-  Retro_Rho_f = tablebias3a[5, 4]
+  Retro_Rho_f = tablebias3a[6, 3]
 )
 
-# Modelo s4
+# Model s4
 diag4 <- data.frame(
   Scenario = "s4",
   Convergency = base.model4$maximum_gradient_component,
@@ -1660,10 +1754,10 @@ diag4 <- data.frame(
   Length_comp_like = base.model4$likelihoods_used$values[rownames(base.model4$likelihoods_used) == "Length_comp"],
   RMSE_length = rmse4l$RMSE.perc[rmse4l$indices == "Combined"],
   MASE = mean(hci4$MASE, na.rm = TRUE),
-  Retro_Rho_ssb = tablebias4[5, 3],
+  Retro_Rho_ssb = tablebias4[6, 3],
   #Forecast_Rho_ssb = tablebias4[5, 4],
   #Forecast_Rho_f = tablebias4a[5, 3],
-  Retro_Rho_f = tablebias4a[5, 4]
+  Retro_Rho_f = tablebias4a[6, 3]
 )
 
 
@@ -1681,7 +1775,7 @@ diag_tidy <- diag_all |>
   pivot_wider(names_from = Scenario, 
               values_from = Value)
 
-diag_tidy[, 2:5] <- lapply(diag_tidy[, 2:5], function(x) as.numeric(format(round(x, 3), nsmall = 3)))
+diag_tidy[, 2:5] <- lapply(diag_tidy[, 2:5], function(x) as.numeric(format(round(x, 2), nsmall = 3)))
 #write.csv(diag_tidy, "Model_Diagnosis_Results.csv", row.names = FALSE)
 ```
 
@@ -1692,7 +1786,7 @@ See Table \@ref(tab:likecom) for a summary of model diagnostics across the five 
 diag_tidy %>%
   kbl(digits = 3, 
       caption = "Model Diagnosis Results",
-      align = "c",  # Centrar todas las columnas
+      align = "c",  # Center all columns
       booktabs = TRUE) %>%
   kable_styling(bootstrap_options = c("striped", "hover"),
                 full_width = FALSE,
@@ -1703,173 +1797,6 @@ write.csv(diag_tidy, "../outputs/Model_Diagnosis_Results.csv", row.names = FALSE
 ```
 
 
-<!--  ### Likelihood Profile  --> 
-
-<!-- ```{r eval=FALSE, echo = FALSE} -->
-<!-- # 1. Identificar el directorio donde se encuentra el modelo base ---- -->
-<!-- dirname.model.run <- here("s1.1") -->
-<!-- # 2. Crear un nuevo directorio para el "Perfil_Verosimilitud"   -->
-<!-- dirname.R0.profile <- here("s1.1", -->
-<!--                            "Perfil_Verosimilitud") -->
-<!-- dir.create(path=dirname.R0.profile,  -->
-<!--            showWarnings = TRUE,  -->
-<!--            recursive = TRUE) -->
-<!-- # 3. Crear un subdirectorio llamado "plots_Verosimilitud" ---- -->
-<!-- plotdir=paste0(dirname.R0.profile, "/plots_Verosimilitud") -->
-<!-- dir.create(path=plotdir, -->
-<!--            showWarnings = TRUE,  -->
-<!--            recursive = TRUE) -->
-<!-- # 4. Crear un subdirectorio llamado "simple" ---- -->
-<!-- reference.dir <- paste0(dirname.R0.profile,'/simple')  -->
-<!-- dir.create(path=reference.dir, showWarnings = TRUE, recursive = TRUE) -->
-<!-- # 5. Copiar el resultado del modelo base completo en este directorio ---- -->
-<!-- file.copy(Sys.glob(paste(dirname.model.run, "*.*", sep="/"), -->
-<!--                    dirmark = FALSE), -->
-<!--                     reference.dir) -->
-<!-- # 6. Leer la salida del modelo base ---- -->
-<!-- Base <- SS_output(dir=reference.dir,covar=T) -->
-<!-- # 7. Copiar los archivos necesarios de "simple" al directorio "Perfil_Verosimilitud" ---- -->
-<!-- copy_SS_inputs(dir.old = reference.dir,  -->
-<!--                dir.new =  dirname.R0.profile, -->
-<!--                copy_exe = TRUE, -->
-<!--                verbose = FALSE) -->
-<!-- # 8. Leer los archivos del modelo ---- -->
-<!-- inputs <- r4ss::SS_read(dir = dirname.R0.profile) -->
-<!-- # 9. Editar el archivo control la fase de estimación recdev ---- -->
-<!-- inputs$ctl$recdev_phase <- 1 -->
-<!-- # 10. Editar el archivo starter para leer los valores de inicio ---- -->
-<!-- inputs$start$init_values_src <- 0 -->
-<!-- # 11. Vector de valores para el perfil ---- -->
-<!-- R0.vec <- seq(18,30,1)   -->
-<!-- Nprof.R0 <- length(R0.vec) -->
-<!-- # 12. Cambiar el nombre del archivo control en el archivo starter.ss ---- -->
-<!-- inputs$start$ctlfile <- "control_modified.ss"  -->
-<!-- # 13. Incluir prior_like para parámetros no estimados ---- -->
-<!-- inputs$start$prior_like <- 1                                  -->
-<!-- # 14. Escribir los modelos modificados ---- -->
-<!-- r4ss::SS_write(inputs, dir = dirname.R0.profile, overwrite = TRUE) -->
-<!-- # 15. Ejecutar la función profile() ---- -->
-<!-- #?SS_profile() -->
-<!-- profile <- profile(dir=dirname.R0.profile, # directory -->
-<!--                       exe="ss_osx", -->
-<!--                       oldctlfile ="control.ss", -->
-<!--                       newctlfile="control_modified.ss", -->
-<!--                       string="SR_LN(R0)", -->
-<!--                       profilevec=R0.vec) -->
-<!-- # 16. Leer los archivos de salida ---- -->
-<!-- # (con nombres como Report1.sso, Report2.sso, etc.) -->
-<!-- prof.R0.models <- SSgetoutput(dirvec=dirname.R0.profile,  -->
-<!--                               keyvec=1:Nprof.R0,  -->
-<!--                               getcovar = FALSE)  -->
-<!-- # 17. Resumir las salidas con la función SSsummarize()  ---- -->
-<!-- prof.R0.summary <- SSsummarize(prof.R0.models) -->
-<!-- # 18. Identificar los componentes de Verosimilitud ---- -->
-<!-- mainlike_components         <- c('TOTAL', -->
-<!--                                  "Survey",  -->
-<!--                                  'Length_comp', -->
-<!--                                  "Age_comp", -->
-<!--                                  "Catch", -->
-<!--                                  'Size_at_age', -->
-<!--                                  'Recruitment')  -->
-<!-- mainlike_components_labels  <- c('Total likelihood', -->
-<!--                                  'Index likelihood', -->
-<!--                                  'Length likelihood', -->
-<!--                                  "Age likelihood", -->
-<!--                                  "Catch Likelihood", -->
-<!--                                  'Size_at_age likelihood', -->
-<!--                                  'Recruitment likelihood')  -->
-<!-- ``` -->
-
-
-<!-- ```{r eval=FALSE, echo = FALSE} -->
-<!-- png(file.path(plotdir,"R0_profile_plot.png"), -->
-<!--     width=7, -->
-<!--     height=4.5, -->
-<!--     res=300, -->
-<!--     units='in') -->
-<!-- par(mar=c(5,4,1,1)) -->
-<!-- SSplotProfile(prof.R0.summary,           # summary object -->
-<!--               profile.string = "R0",     # substring of profile parameter -->
-<!--               profile.label=expression(log(italic(R)[0])),  -->
-<!--               ymax=2050,minfraction = 0.001, -->
-<!--               pheight=4.5,  -->
-<!--               print=FALSE,  -->
-<!--               plotdir=plotdir,  -->
-<!--               components = mainlike_components,  -->
-<!--               component.labels = mainlike_components_labels, -->
-<!--               add_cutoff = TRUE, -->
-<!--               cutoff_prob = 0.95) -->
-
-<!-- Baseval <- round(Base$parameters$Value[grep("R0",Base$parameters$Label)],2) -->
-<!-- Baselab <- paste(Baseval,sep="") -->
-<!-- axis(1,at=Baseval,label=Baselab) -->
-<!-- abline(v = Baseval, lty=2) -->
-<!-- dev.off() -->
-<!-- ``` -->
-
-
-<!-- ```{r eval=FALSE} -->
-<!-- # Comparación de series de tiempo  -->
-<!-- labs <- paste("SR_Ln(R0) = ",R0.vec) -->
-<!-- labs[which(round(R0.vec,2)==Baseval)] <- paste("SR_Ln(R0) = ", -->
-<!--                                                Baseval,"(Base model)") -->
-
-<!-- SSplotComparisons(prof.R0.summary, -->
-<!--                   legendlabels=labs, -->
-<!--                   pheight=4.5,png=TRUE, -->
-<!--                   plotdir=plotdir, -->
-<!--                   legendloc='bottomleft') -->
-
-
-<!-- ``` -->
-
-
-<!-- ```{r eval = FALSE} -->
-<!-- #piner Plot -->
-<!-- #### R0_profile_plot_Length_like ---- -->
-<!-- png(file.path(plotdir,"R0_profile_plot_Length_like.png"), -->
-<!--     width=7, -->
-<!--     height=4.5, -->
-<!--     res=300, -->
-<!--     units='in') -->
-<!-- par(mar=c(5,4,1,1)) -->
-<!-- PinerPlot(prof.R0.summary,  -->
-<!--           profile.string = "R0",  -->
-<!--           component = "Length_like", -->
-<!--           main = "Changes in length-composition likelihoods by fleet", -->
-<!--           add_cutoff = TRUE, -->
-<!--           cutoff_prob = 0.95) -->
-<!-- Baseval <- round(Base$parameters$Value[grep("SR_LN", -->
-<!--                                       Base$parameters$Label)],2) -->
-<!-- Baselab <- paste(Baseval,sep="") -->
-<!-- axis(1,at=Baseval, -->
-<!--      label=Baselab) -->
-<!-- abline(v = Baseval, lty=2) -->
-<!-- dev.off() -->
-<!-- ``` -->
-
-
-<!-- ```{r eval=FALSE} -->
-<!-- #### R0_profile_plot_Survey_like ---- -->
-<!-- png(file.path(plotdir,"R0_profile_plot_Survey_like.png"), -->
-<!--     width=7, -->
-<!--     height=4.5, -->
-<!--     res=300, -->
-<!--     units='in') -->
-<!-- par(mar=c(5,4,1,1)) -->
-<!-- PinerPlot(prof.R0.summary,  -->
-<!--           profile.string = "R0",  -->
-<!--           component = "Surv_like", -->
-<!--           main = "Changes in Index likelihoods by fleet", -->
-<!--           add_cutoff = TRUE, -->
-<!--           cutoff_prob = 0.95, legendloc="topleft") -->
-<!-- Baseval <- round(Base$parameters$Value[grep("SR_LN", -->
-<!--                                             Base$parameters$Label)],2) -->
-<!-- Baselab <- paste(Baseval,sep="") -->
-<!-- axis(1,at=Baseval,label=Baselab) -->
-<!-- abline(v = Baseval, lty=2) -->
-<!-- dev.off() -->
-<!-- ``` -->
 
 \pagebreak
 
@@ -1880,51 +1807,56 @@ Final summary table (Table \@ref(tab:modelsummary)) with key metrics for each sc
 
 ```{r modelsummary, message=FALSE, warning=FALSE, fig.cap="Summary of key metrics across model scenarios"}
 
-extract_metrics <- function(model, name, ref_model = NULL){
-  
-  # Valores SSB y Depletion en 2024 (último año de la serie)
-  ssb2024   <- tail(model$sprseries$SSB, 1)
-  deple2024 <- tail(model$sprseries$Deplete, 1)
-  bio2024   <- tail(model$timeseries$Bio_all, 1)
-  ratiossb  <- model$sprseries$SSBfished_eq[20] / model$SBzero
-  currentF  <- model$timeseries$`F:_1`[20]
-  catchpre  <- model$exploitation[20, 7]
-  
-  # Decline últimos 5 años (%)
-  ssb    <- model$sprseries$SSB[1:20]
-  last5  <- tail(ssb, 5)
-  decline_pct <- (last5[1] - last5[5]) / last5[1] * 100
-  
-  # Reclutamiento: CV como medida de variabilidad
-  reclut       <- model$timeseries$Recruit_0
-  reclut_valid <- reclut[reclut > 0 & !is.na(reclut)]
+extract_metrics <- function(model, name, ref_model = NULL, target_yr = 2023){
+
+  spr_row <- model$sprseries[model$sprseries$Yr == target_yr, ]
+  ts_row  <- model$timeseries[model$timeseries$Yr == target_yr, ]
+  exp_row <- model$exploitation[model$exploitation$Yr == target_yr, ]
+
+  # Virgin (unfished) equilibrium row
+  virgin_row <- model$timeseries[model$timeseries$Era == "VIRG", ]
+
+  ssb_yr    <- spr_row$SSB
+  deple_yr  <- spr_row$Deplete
+  bio_yr    <- ts_row$Bio_all
+  currentF  <- ts_row$`F:_1`
+  catchpre  <- exp_row[[7]]
+
+  ssb0 <- model$SBzero            # unfished SSB (B0)
+  bio0 <- virgin_row$Bio_all[1]   # unfished total biomass
+
+  ssb_hist <- model$sprseries$SSB[model$sprseries$Yr >= (target_yr - 4) &
+                                   model$sprseries$Yr <= target_yr]
+  decline_pct <- (ssb_hist[1] - ssb_hist[length(ssb_hist)]) / ssb_hist[1] * 100
+
+  reclut_all   <- model$timeseries$Recruit_0[model$timeseries$Yr <= target_yr]
+  reclut_valid <- reclut_all[reclut_all > 0 & !is.na(reclut_all)]
   cv_recruit   <- sd(reclut_valid) / mean(reclut_valid) * 100
-  
-  # Años bajo percentil 25 del modelo de referencia (s3)
-  # Si se pasa ref_model se usa su distribución como baseline
+
   if (!is.null(ref_model)) {
-    reclut_ref  <- ref_model$timeseries$Recruit_0
-    reclut_ref  <- reclut_ref[reclut_ref > 0 & !is.na(reclut_ref)]
-    threshold   <- quantile(reclut_ref, 0.25)
+    reclut_ref <- ref_model$timeseries$Recruit_0[ref_model$timeseries$Yr <= target_yr]
+    reclut_ref <- reclut_ref[reclut_ref > 0 & !is.na(reclut_ref)]
+    threshold  <- quantile(reclut_ref, 0.25)
   } else {
-    threshold   <- quantile(reclut_valid, 0.25)
+    threshold  <- quantile(reclut_valid, 0.25)
   }
   low_recruit_pct <- mean(reclut_valid < threshold) * 100
-  
-  # Devolver como data.frame
+
   data.frame(
     Scenario           = name,
-    SSB2024            = ssb2024,
-    Depletion2024      = deple2024,
-    Decline5yr_pct     = decline_pct,
-    CV_Recruitment     = cv_recruit,
-    LowRecruitment_pct = low_recruit_pct,
-    Bio2024            = bio2024
+    SSB2023            = ssb_yr,
+    Depletion2023      = deple_yr,
+    Decline5yr_pct      = decline_pct,
+    CV_Recruitment      = cv_recruit,
+    LowRecruitment_pct  = low_recruit_pct,
+    Bio2023            = bio_yr,
+    SSB0               = ssb0,
+    Bio0               = bio0
   )
 }
 
 # --------------------------------------
-# Listado de modelos y nombres
+# List of models and names
 # --------------------------------------
 models_list <- list(
   "s0" = base.model0,
@@ -1934,24 +1866,26 @@ models_list <- list(
   "s4" = base.model4
 )
 
-# Modelo de referencia (s3 = MCRS 25 mm)
+# Reference model (s3 = MCRS 25 mm)
 ref_model <- models_list$s3
 
-# Extraer métricas usando s3 como baseline para low recruitment
+# Extract metrics using s3 as baseline for low recruitment
 metrics_list <- lapply(names(models_list), function(x){
-  extract_metrics(models_list[[x]], x, ref_model = ref_model)
+  extract_metrics(models_list[[x]], x, ref_model = ref_model, target_yr = 2023)
 })
 
 res_final <- bind_rows(metrics_list)
 
-# Etiquetas legibles para las métricas
+# Readable labels for the metrics
 metric_labels <- c(
-  SSB2024            = "SSB 2023 (t)",
-  Depletion2024      = "Depletion 2023 (B/B0)",
-  Decline5yr_pct     = "SSB decline last 5 yr (%)",
-  CV_Recruitment     = "CV Recruitment (%)",
-  LowRecruitment_pct = "Years below ref. P25 (%)",
-  Bio2024            = "Total biomass 2023 (t)"
+  SSB2023             = "SSB 2023 (t)",
+  Depletion2023       = "Depletion 2023 (B/B0)",
+  Decline5yr_pct      = "SSB decline last 5 yr (%)",
+  CV_Recruitment      = "CV Recruitment (%)",
+  LowRecruitment_pct  = "Years below ref. P25 (%)",
+  Bio2023             = "Total biomass 2023 (t)",
+  SSB0                = "Unfished SSB (t)",
+  Bio0                = "Unfished total biomass (t)"
 )
 
 res_wide <- res_final %>%
@@ -1959,7 +1893,7 @@ res_wide <- res_final %>%
   pivot_wider(names_from = Scenario, values_from = Value) %>%
   mutate(Metric = recode(Metric, !!!metric_labels))
 
-# Tabla
+# Table
 kbl(res_wide,
     caption = "Summary of key population metrics across MCRS scenarios",
     digits  = 2,
@@ -1971,16 +1905,18 @@ kbl(res_wide,
   ) %>%
   row_spec(0, bold = TRUE) %>%
   column_spec(1, bold = TRUE) %>%
-  # Resaltar fila de depletion (fila 2) como métrica clave
+  # Highlight depletion row (row 2) as the key metric
   row_spec(2, background = "#EAF4FB")
 
 ```
 
 
 ```{r eval=FALSE, echo=FALSE}
-# Exportar a Excel si deseas
+# Export to Excel if desired
 write.xlsx(res_wide, file = "../outputs/model_summary_wide.xlsx", rowNames = FALSE)
 ```
+
+
 
 
 \pagebreak

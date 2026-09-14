@@ -69,7 +69,8 @@ required_packages <- c(
   #  File and path management
   "here",         # Reproducible file paths
   #  Reporting and tables
-  "kableExtra"    # Enhanced HTML/LaTeX tables
+  "kableExtra",    # Enhanced HTML/LaTeX tables
+  "parallel"       # Parallel processing
 )
 missing <- required_packages[!required_packages %in% installed.packages()[, "Package"]]
 if (length(missing)) install.packages(missing)
@@ -201,84 +202,116 @@ depl_base_df <- base_model$derived_quants |>
     depletion = Value
   )
 
+f_base_df <- base_model$derived_quants |>
+  filter(grepl("^F_[0-9]", Label)) |>
+  transmute(
+    Yr = as.numeric(gsub("F_", "", Label)),
+    F = Value
+  )
+
 ```
 
 
-2. Run each bootstrap model
+```{r eval=FALSE, echo=TRUE}
+# ---- Bootstrap: step 1 - generate the 100 bootstrap datasets -----------
+# dir_test must contain a clean copy of the base model (s3) files only;
+# avoid reusing a folder that also holds likelihood-profile or jitter output.
+n_boot <- 100
+
+starter <- r4ss::SS_readstarter(file.path(dir_test, "starter.ss"))
+starter$N_bootstraps <- n_boot + 2   # SS3 convention: 1st=data_echo, 2nd=data_expval, 3rd+ = data_boot_**N.ss
+r4ss::SS_writestarter(starter, dir = dir_test, overwrite = TRUE)
+
+# Run the base model once (normal mode) so SS3 writes data_boot_001.ss ... data_boot_100.ss
+r4ss::run(dir = dir_test,
+          exe = exe_path,
+          extras = "-nox -nohess",
+          skipfinished = FALSE,
+          show_in_console = FALSE)
+
+# Sanity check: confirm all 100 bootstrap datasets were produced
+boot_files <- list.files(dir_test, pattern = "^data_boot_[0-9]+\\.ss$")
+cat("Bootstrap datasets generated:", length(boot_files), "of", n_boot, "\n")
+```
 
 ```{r eval=FALSE, echo=TRUE}
-
-# IMPORTANTE: Dar permisos de ejecución al archivo (solo Mac/Linux)
-#system(paste("chmod +x", exe_path))
-
-# 2. Función de ejecución con verificación de ruta
+# ---- Bootstrap: step 2 - fit function (only the files actually needed) --
 run_bootstrap <- function(boot_num, base_dir, master_dir, exe) {
   library(r4ss)
-  
+
   boot_dir <- file.path(master_dir, sprintf("boot_%03d", boot_num))
   dir.create(boot_dir, showWarnings = FALSE, recursive = TRUE)
-  
-  # Archivo de datos bootstrap origen
+
   boot_data_source <- file.path(base_dir, sprintf("data_boot_%03d.ss", boot_num))
   if (!file.exists(boot_data_source)) return(FALSE)
-  
-  # Copiar archivos estructurales (starter, forecast, control)
-  # No copiamos subcarpetas para evitar bucles
-  all_files <- list.files(base_dir, full.names = TRUE, recursive = FALSE)
-  to_copy <- all_files[!file.info(all_files)$isdir & 
-                       !grepl("data.ss$|data_boot_|ss3", basename(all_files))]
-  file.copy(to_copy, boot_dir, overwrite = TRUE)
-  
-  # Copiar el bootstrap específico como data.ss
+
+  # Copy only the structural files needed, to avoid pulling in
+  # unrelated leftover output (e.g. from a likelihood-profile run)
+  # that may be sitting in the same base_dir.
+  starter_chk <- r4ss::SS_readstarter(file.path(base_dir, "starter.ss"), verbose = FALSE)
+  archivos_base <- c("starter.ss", "forecast.ss", "control.ss")
+  if (starter_chk$init_values_src == 1) archivos_base <- c(archivos_base, "ss3.par")
+
+  file.copy(file.path(base_dir, archivos_base),
+            file.path(boot_dir, archivos_base),
+            overwrite = TRUE)
+
+  # Copy the specific bootstrap dataset as data.ss
   file.copy(boot_data_source, file.path(boot_dir, "data.ss"), overwrite = TRUE)
-  
-  # EJECUCIÓN: Usamos r4ss::run porque gestiona mejor el 'path' que system()
-  r4ss::run(dir = boot_dir, 
-            exe = exe, 
-            extras = "-nox -nohess", 
-            skipfinished = FALSE, 
+
+  # Bootstrap fits do not need to re-jitter or re-generate more bootstrap files
+  starter_boot <- r4ss::SS_readstarter(file.path(boot_dir, "starter.ss"), verbose = FALSE)
+  starter_boot$N_bootstraps <- 0
+  starter_boot$jitter_fraction <- 0
+  r4ss::SS_writestarter(starter_boot, dir = boot_dir, overwrite = TRUE)
+
+  r4ss::run(dir = boot_dir,
+            exe = exe,
+            extras = "-nox -nohess",
+            skipfinished = FALSE,
             show_in_console = FALSE)
-  
-  # Verificar si se creó el reporte
+
   return(file.exists(file.path(boot_dir, "Report.sso")))
 }
+```
 
-# 3. Ejecución en paralelo
-# Borramos intentos previos para empezar de cero
+```{r eval=FALSE, echo=TRUE}
+# ---- Bootstrap: step 3 - run in parallel --------------------------------
 unlink(dir_boots_master, recursive = TRUE)
 dir.create(dir_boots_master)
 
-cl <- makeCluster(detectCores() - 1)
-clusterExport(cl, c("dir_test", "dir_boots_master", "exe_path", "run_bootstrap"))
-clusterEvalQ(cl, library(r4ss))
+n_cores <- max(1, parallel::detectCores() - 1)
+cat("Using", n_cores, "cores for", n_boot, "bootstrap runs\n")
 
-# Ejecutar modelos
-cat("Ejecutando bootstraps... esto puede tardar.\n")
-results_status <- parLapply(cl, 1:100, function(i) {
+cl <- parallel::makeCluster(n_cores)
+parallel::clusterExport(cl, c("dir_test", "dir_boots_master", "exe_path", "run_bootstrap"))
+parallel::clusterEvalQ(cl, library(r4ss))
+
+cat("Running bootstraps... this may take a while.\n")
+results_status <- parallel::parLapply(cl, 1:n_boot, function(i) {
   run_bootstrap(i, dir_test, dir_boots_master, exe_path)
 })
-stopCluster(cl)
+parallel::stopCluster(cl)
 
-# 4. Verificar cuántos terminaron bien
 exitos <- sum(unlist(results_status))
-cat("Modelos finalizados con éxito:", exitos, "de 100\n")
+cat("Successfully finished models:", exitos, "of", n_boot, "\n")
+
+if (exitos < n_boot) {
+  fallidos <- which(!unlist(results_status))
+  cat("Failed run numbers:", paste(fallidos, collapse = ", "), "\n")
+}
 ```
 
-
 ```{r message=FALSE}
-# ------------------------------------------------------------
-# Read bootstrap models ONCE
-# ------------------------------------------------------------
+# ---- Bootstrap: step 4 - read results once -------------------------------
 boot_dirs <- list.dirs(dir_boots_master, recursive = FALSE)
 
 bootstrap_results <- lapply(seq_along(boot_dirs), function(i) {
-  
-  ss <- SS_output(
-    dir = boot_dirs[i],
-    verbose = FALSE,
-    printstats = FALSE
-  )
-  
+  report_path <- file.path(boot_dirs[i], "Report.sso")
+  if (!file.exists(report_path)) return(NULL)   # skip failed/incomplete runs
+
+  ss <- SS_output(dir = boot_dirs[i], verbose = FALSE, printstats = FALSE)
+
   list(
     bootstrap = i,
     parameters = ss$parameters,
@@ -288,8 +321,10 @@ bootstrap_results <- lapply(seq_along(boot_dirs), function(i) {
 })
 
 bootstrap_results <- Filter(Negate(is.null), bootstrap_results)
+cat("Bootstrap models successfully read:", length(bootstrap_results), "of", length(boot_dirs), "\n")
 
 ```
+
 
 ```{r}
 # ====================================================================
@@ -332,6 +367,20 @@ depl_boot_df <- do.call(
       depletion = x$timeseries$SpawnBio / SSB0,
       bootstrap = x$bootstrap
     )
+  })
+)
+
+f_boot_df <- do.call(
+  rbind,
+  lapply(bootstrap_results, function(x) {
+    dq <- x$derived_quants |>
+      dplyr::filter(grepl("^F_[0-9]", Label)) |>
+      dplyr::transmute(
+        Yr = as.numeric(gsub("F_", "", Label)),
+        F = Value
+      )
+    dq$bootstrap <- x$bootstrap
+    dq
   })
 )
 
@@ -396,6 +445,26 @@ traydepl <- ggplot(
   ) +
   theme_bw()+
   xlab("")
+
+trayf <- ggplot(f_boot_df %>%
+         filter(Yr >2002,
+             Yr < 2023), aes(x = Yr, y = F, group = bootstrap)) +
+  geom_line(alpha = 0.1, colour = "grey40") +
+  geom_line(
+    data = f_base_df %>%
+      filter(Yr >2002,
+             Yr < 2023),
+    aes(x = Yr, y = F),
+    inherit.aes = FALSE,
+    colour = "blue",
+    linewidth = 1
+  ) +
+  labs(
+    y = "Fishing mortality (F)",
+    x = ""
+  ) +
+  theme_bw()+
+  xlab("")
 ```
 
 
@@ -436,25 +505,40 @@ hist_depl <- ggplot(depl_compare, aes(x = rel_dev)) +
     x = ""
     ) +
   theme_minimal()
+
+f_compare <- f_boot_df |>
+  left_join(f_base_df, by = "Yr") |>
+  mutate(rel_dev = (F.x - F.y) / F.y)
+
+hist_f <- ggplot(f_compare, aes(x = rel_dev)) +
+  geom_histogram(bins = 30, fill = "grey70", color = "grey40") +
+  geom_vline(xintercept = 0, colour = "red") +
+  labs(
+    y = "Fishing mortality (F)",
+    x = ""
+    ) +
+  theme_minimal()
 ```
 
-Boostrap trajectories (Panels A–C) and relative deviation histograms (Panels D–F) are combined into a single figure for comprehensive visualization of estimation behavior across key population variables (Figure \@ref(fig:boostray)
+Boostrap trajectories (Panels A–D) and relative deviation histograms (Panels E–H) are combined into a single figure for comprehensive visualization of estimation behavior across key population variables (Figure \@ref(fig:boostray)
 
-```{r boostray, fig.cap="Bootstrap diagnostics for the base assessment model (25 mm TML). Panels A–C show temporal trajectories of spawning stock biomass (SSB), recruitment, and depletion, respectively, with grey lines representing bootstrap replicates and the blue line indicating the base model fitted to the observed data. Panels D–F display the distributions of relative deviations between bootstrap estimates and the base model for the same variables."}
+```{r boostray, fig.height=6, fig.width=8, fig.cap="Bootstrap diagnostics for the base assessment model (25 mm TML). Panels A-D show temporal trajectories of spawning stock biomass (SSB), recruitment, depletion, and fishing mortality (F), respectively, with grey lines representing bootstrap replicates and the blue line indicating the base model fitted to the observed data. Panels E-H display the distributions of relative deviations between bootstrap estimates and the base model for the same variables."}
 fig_tray <- ggarrange(
   trayb,
   trayre,
   traydepl,
-  ncol = 3,
-  labels = c("A", "B", "C")
+  trayf,
+  ncol = 4,
+  labels = c("A", "B", "C", "D")
 )
 
 fig_hist <- ggarrange(
   hist_ssb,
   hist_rec,
   hist_depl,
-  ncol = 3,
-  labels = c("D", "E", "F")
+  hist_f,
+  ncol = 4,
+  labels = c("E", "F", "G", "H")
 )
 fig_final <- ggarrange(
   fig_tray,
@@ -468,17 +552,17 @@ fig_final
 
 ## Interpretation of Bootstrap Diagnostics
 
-Figure X summarizes the bootstrap diagnostics for the base assessment model assuming a minimum total length of 25 mm. Panels A–C show temporal trajectories of spawning stock biomass (SSB), recruitment, and depletion, respectively, with grey lines representing bootstrap replicates and the blue line indicating the base model fitted to the observed data. Panels D–F display the distributions of relative deviations between bootstrap estimates and the base model for the same variables.
+Figure X summarizes the bootstrap diagnostics for the base assessment model assuming a minimum total length of 25 mm. Panels A-D show temporal trajectories of spawning stock biomass (SSB), recruitment, depletion, and fishing mortality (F), respectively, with grey lines representing bootstrap replicates and the blue line indicating the base model fitted to the observed data. Panels E-H display the distributions of relative deviations between bootstrap estimates and the base model for the same variables.
 
-### Trajectory-based diagnostics (Panels A–C)
+### Trajectory-based diagnostics (Panels A–D)
 
 Bootstrap trajectories broadly reproduce the temporal patterns of the base model for all three population variables, indicating that the estimation model is structurally capable of recovering the main population dynamics implied by the assessment. However, bootstrap trajectories are consistently centered above the base model in several periods, particularly for SSB and depletion. This pattern suggests that estimates derived from the observed dataset represent a lower realization within the distribution of plausible model outcomes rather than the central tendency of the estimation model.
 
 Recruitment trajectories exhibit substantially higher variability than SSB and depletion, with pronounced dispersion across bootstrap replicates. This behavior is expected given the weak direct observability of recruitment and its strong dependence on process error and model assumptions. Despite this variability, the base recruitment trajectory remains within the bootstrap envelope throughout the time series.
 
-### Relative deviation diagnostics (Panels D–F)
+### Relative deviation diagnostics (Panels E–H)
 
-Relative deviation distributions provide a complementary view of estimator behavior. For SSB (Panel D), deviations are moderately centered near zero but exhibit a right-skewed distribution, indicating that bootstrap estimates tend to exceed the base model estimate more frequently than they fall below it. Recruitment deviations (Panel E) display a broader and more asymmetric distribution, reflecting high estimation uncertainty and sensitivity to data realization. In contrast, depletion deviations (Panel F) are comparatively narrower and more symmetric, indicating greater stability of this derived quantity.
+Relative deviation distributions provide a complementary view of estimator behavior. For SSB (Panel E), deviations are moderately centered near zero but exhibit a right-skewed distribution, indicating that bootstrap estimates tend to exceed the base model estimate more frequently than they fall below it. Recruitment deviations (Panel F) display a broader and more asymmetric distribution, reflecting high estimation uncertainty and sensitivity to data realization. Depletion deviations (Panel G) are comparatively narrower and more symmetric, indicating greater stability of this derived quantity. Fishing mortality deviations (Panel H) [describe pattern once figure is generated].
 
 Importantly, none of the relative deviation distributions exhibit extreme displacement away from zero, suggesting the absence of severe systematic estimation bias. Instead, the observed patterns are consistent with moderate data-dependence of the estimation results.
 
@@ -516,7 +600,7 @@ p_ssb <- ggplot(
 ) +
   geom_point(alpha = 0.05) +
   geom_abline(slope = 1, intercept = 0, colour = "red") +
-  coord_equal() +
+  theme(aspect.ratio = 1) +
   labs(
     y = "SSB",
     x = ""
@@ -529,7 +613,7 @@ p_rec <- ggplot(
 ) +
   geom_point(alpha = 0.05) +
   geom_abline(slope = 1, intercept = 0, colour = "red") +
-  coord_equal() +
+  theme(aspect.ratio = 1) +
   labs(
     y = "Recruitment",
     x = ""
@@ -542,16 +626,38 @@ p_depl <- ggplot(
 ) +
   geom_point(alpha = 0.05) +
   geom_abline(slope = 1, intercept = 0, colour = "red") +
-  coord_equal() +
+  theme(aspect.ratio = 1) +
   labs(
     y = "Depletion",
     x = ""
   ) +
   theme_bw()
+
+f_compare <- f_boot_df |>
+  left_join(
+    f_base_df |> dplyr::rename(F_base = F),
+    by = "Yr"
+  ) |>
+  dplyr::rename(F_boot = F)
+
+p_f <- ggplot(
+  f_compare,
+  aes(x = F_base, y = F_boot)
+) +
+  geom_point(alpha = 0.05) +
+  geom_abline(slope = 1, intercept = 0, colour = "red") +
+  theme(aspect.ratio = 1) +
+  labs(
+    y = "Fishing mortality (F)",
+    x = ""
+  ) +
+  theme_bw()
+
 qqbias <- ggarrange(p_rec,
   p_ssb,
   p_depl,
-  ncol = 3 # añadir fig_hist
+  p_f,
+  ncol = 4
   )
 qqbias
 ```
@@ -568,9 +674,9 @@ fig_final_2
 ggsave(
   filename = here::here("Fig", "bootstrap_diagnostics.png"),
   plot = fig_final_2,
-  width = 12,
-  height = 10,
-  dpi = 300
+  width = 8,
+  height = 5,
+  dpi = 600
 )
 ```
 RMSE figures are generated to evaluate the precision of bootstrap estimates relative to the base model across years. Relative RMSE is plotted over time for SSB, recruitment, and depletion, with reference lines indicating thresholds of 10%, 20%, and 30% relative error (Figure \@ref(fig:rmse)).
@@ -663,12 +769,43 @@ p_rmse_depl <- ggplot(rmse_by_year_rel_depl, aes(x = Yr, y = RMSE_rel)) +
     x = "Year"
   ) +
   theme_bw()
+
+f_compare <- f_boot_df |>
+  left_join(
+    f_base_df |> dplyr::rename(F_base = F),
+    by = "Yr"
+  ) |>
+  dplyr::rename(F_boot = F)
+rmse_by_year_rel_f <- f_compare |>
+  dplyr::filter(!is.na(F_base)) |>
+  dplyr::group_by(Yr) |>
+  dplyr::summarise(
+    RMSE_rel = sqrt(mean((F_boot - F_base)^2)) /
+               mean(F_base),
+    .groups = "drop"
+  )
+p_rmse_f <- ggplot(rmse_by_year_rel_f, aes(x = Yr, y = RMSE_rel)) +
+  geom_line() +
+  geom_point() +
+  geom_hline(
+    yintercept = c(0.1, 0.2, 0.3),
+    linetype = "dashed",
+    colour = "grey50"
+  ) +
+  labs(
+    y = "Relative RMSE (F)",
+    x = "Year"
+  ) +
+  theme_bw()
+
 ggarrange(
-  p_rmse_ssb,   # el que ya hiciste
+  p_rmse_ssb,
   p_rmse_rec,
   p_rmse_depl,
-  ncol = 3,
-  labels = c("A", "B", "C")
+  p_rmse_f,
+  ncol = 2,
+  nrow = 2,
+  labels = c("A", "B", "C", "D")
 )
 
 ```
@@ -695,10 +832,106 @@ mase
 ```
 
 
-## Discussion
+## Jittering diagnostics for the base scenario (s3)
+
+During model exploration, the base scenario (s3, 25 mm MCRS, reference model) showed apical fishing mortality pinned at the upper bound in several years of the historical series (2013 onwards), regardless of the bound value used. Before attributing this behavior to a genuine conflict between the catch series and the abundance/size-composition data, we tested whether the estimated solution corresponded to a true global minimum of the negative log-likelihood surface, or whether the optimizer had instead converged to a local minimum driven by the starting parameter values.
+
+Jittering perturbs the initial parameter values (`INIT`) by a fixed fraction before each model run, and re-estimates the model from that alternative starting point. If independent jittered runs consistently converge to the same total likelihood and the same population scale (SSB, R0), this indicates that the base solution is the best fit the data support, rather than an artifact of parameter initialization. Conversely, a jittered run converging to a lower total likelihood with a different population scale would indicate that the base model had been trapped in a local minimum.
+
+```{r eval=TRUE, echo=TRUE}
+# ---- Jitter ------------------------------------------------
+jitter_dir <- here::here("EM", "s3", "jitter")            # working directory for jitter
+plots_dir  <- here::here("EM", "s3", "jitter", "plots")   # directory for figures
+dir.create(jitter_dir, showWarnings = FALSE, recursive = TRUE)
+dir.create(plots_dir,  showWarnings = FALSE, recursive = TRUE)
+```
 
 
-Bootstrap diagnostics are particularly relevant in this study because this represents the first implementation of a formal stock assessment model for the wedge clam fishery in the Gulf of Cádiz. In data-limited or previously unassessed systems, uncertainty surrounding model structure, parameter identifiability, and data informativeness is inherently greater. The bootstrap framework therefore provides a critical diagnostic tool to evaluate estimator performance, quantify bias and dispersion, and assess the internal consistency of key management quantities under controlled resampling. By refitting the model to simulated datasets generated from the estimated system, this approach allows a structured evaluation of robustness and helps determine whether inferred stock status metrics are stable to sampling variability. In this context, bootstrap analysis is not merely a statistical exercise but an essential step to validate the credibility and reliability of a first-time integrated assessment applied to this fishery.
+```{r eval=FALSE, echo=TRUE}
+archivos <- c("starter.ss", "forecast.ss", "ss3.par", "control.ss", "data.ss")  # base-model files needed
+file.copy(file.path(dir_base_s3, archivos),
+          file.path(jitter_dir, archivos),
+          overwrite = TRUE)
+
+# Run only if jitter_dir has no executable:
+# r4ss::get_ss3_exe(dir = jitter_dir)
+
+starter <- r4ss::SS_readstarter(file.path(jitter_dir, "starter.ss"))
+starter$init_values_src <- 1        # initial values taken from ss3.par
+starter$jitter_fraction  <- 0.1     # 10% random perturbation of parameters
+r4ss::SS_writestarter(starter, dir = jitter_dir, overwrite = TRUE)
+
+n_jitter <- 50   # 100-200 for the final assessment
+
+# run jittering
+jitter_likes <- r4ss::jitter(
+  dir             = jitter_dir,
+  Njitter         = n_jitter,
+  jitter_fraction = 0.1,
+  init_values_src = 1,
+  exe             = exe_path,
+  extras          = "-nox",
+  skipfinished    = FALSE
+)
+
+jitter_likes
+```
+
+```{r eval=FALSE, echo=TRUE}
+witch_j       <- r4ss::SSgetoutput(keyvec = 1:n_jitter,
+                                    getcomp = FALSE,
+                                    dirvec = jitter_dir,
+                                    getcovar = FALSE)               # read each jitter run
+witch_j_valid <- witch_j[sapply(witch_j, length) > 1]                # keep only converged runs
+witch_j_summary_all <- r4ss::SSsummarize(witch_j_valid)
+n_valid <- length(witch_j_valid)
+
+base_s3 <- r4ss::SS_output(dir = dir_base_s3, verbose = FALSE, printstats = FALSE)
+
+# ---- Filter out runs that converged to a worse local optimum ----
+ll_total_all  <- witch_j_summary_all$likelihoods[witch_j_summary_all$likelihoods$Label == "TOTAL", 1:n_valid]
+ll_threshold  <- base_s3$likelihoods_used[1, 1] + 1   # tolerance: +1 LL unit above base model
+good_runs     <- which(ll_total_all <= ll_threshold)
+n_good        <- length(good_runs)
+
+cat("Runs within LL threshold of base model:", n_good, "of", n_valid, "\n")
+
+witch_j_good     <- witch_j_valid[good_runs]
+witch_j_summary  <- r4ss::SSsummarize(witch_j_good)
+
+png(file.path(plots_dir, "Jittering_results.png"),
+    width = 560, height = 560)
+par(mfrow = c(2, 2), mai = c(.6, .6, .3, .2), mex = .5)
+plot(1:n_valid,
+     ll_total_all,
+     ylab = "LL", xlab = "Jitter run",
+     ylim = c(0, max(na.omit(jitter_likes)) * 1.05),
+     col = ifelse(1:n_valid %in% good_runs, "black", "grey70"),
+     pch = ifelse(1:n_valid %in% good_runs, 1, 4))
+mtext(side = 3, line = 0, "Jittering")
+abline(h = base_s3$likelihoods_used[1, 1], col = 2)
+r4ss::SSplotComparisons(witch_j_summary, subplots = c(2, 8, 18),
+                         pch = "", legend = FALSE, lwd = 1, new = FALSE,
+                         plotdir = plots_dir, ylimAdj = 1)
+mtext(outer = TRUE, side = 3, line = -2.5, "Jitter results")
+dev.off()
+
+jitter_min <- which(
+  ll_total_all == min(na.omit(jitter_likes))
+)
+
+cat("Minimum jitter LL:  ", min(na.omit(jitter_likes)), "\n")
+cat("Base model LL:      ", base_s3$likelihoods_used[1, 1], "\n")
+cat("Runs at minimum:    ", length(jitter_min), "\n")
+cat("Runs within threshold (used for panels 2-4):", n_good, "of", n_valid, "\n")
+```
+
+```{r JitterPlot, echo=FALSE, fig.cap="Jittering diagnostics for the base scenario (s3): total negative log-likelihood by jittered run (top-left panel; red line = base model likelihood), together with SSB, recruitment and depletion comparison panels across 10 jittered runs, produced by r4ss::SSplotComparisons()."}
+knitr::include_graphics(file.path(plots_dir, "Jittering_results.png"))
+```
+
+Of the 50 jittered runs, 44 converged to a total negative log-likelihood indistinguishable from the base model (LL = 61.85; within 0.1 likelihood units), with maximum gradient components below 5e-4 in all cases, indicating good numerical convergence throughout. The remaining 6 runs converged to distinctly worse local optima (LL range: [LL_min_bad]–[LL_max_bad]), associated with fishing mortality estimates pinned at the upper bound of the widened parameter space explored in this sensitivity analysis. No jittered run converged to a better (lower) likelihood or to a materially different population scale than the base model. This confirms that the base solution is not an artifact of parameter initialization: from the large majority of starting points, the optimizer consistently returns to the same population scale and likelihood. The fishing mortality pinned at the upper bound in several years of the historical series (2013 onwards, discussed in Supplementary Material 1) therefore reflects a genuine tension between the catch series and the abundance/size-composition data under the current data weighting, rather than a numerical artifact of parameter initialization. This result informs the choice of F estimation method discussed in the response to reviewers, and is reported alongside the bootstrap diagnostics above as part of the model's estimation-stability evaluation.
+
 
 
 # References

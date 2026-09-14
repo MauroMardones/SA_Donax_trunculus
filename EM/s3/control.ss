@@ -159,13 +159,13 @@
 0.5 # F ballpark
 -2003 # F ballpark year (neg value to disable)
 3 # F_Method:  1=Pope; 2=instan. F; 3=hybrid (hybrid is recommended)
-4 # max F or harvest rate, depends on F_Method
+30 # max F or harvest rate, depends on F_Method
 3  # N iterations for tuning in hybrid mode; recommend 3 (faster) to 5 (more precise if many fleets)
 #
 #_initial_F_parms; for each fleet x season that has init_catch; nest season in fleet; count = 1
 #_for unconstrained init_F, use an arbitrary initial catch and set lambda=0 for its logL
 #_ LO HI INIT PRIOR PR_SD  PR_type  PHASE
-0.005 0.1 0.1 0.05 0.8 0 3 # InitF_seas_1_flt_1FISHERY
+0.005 1 0.7 0.7 0.8 0 3 # InitF_seas_1_flt_1FISHERY
 #
 # F rates by fleet x season
 # Yr:  2011 2012 2013 2014 2015 2016 2017 2018 2019 2020 2021 2022 2023 2024 2025 2026 2027 2028 2029 2030 2031 2032
