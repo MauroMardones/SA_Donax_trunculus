@@ -173,7 +173,7 @@ Spawning biomass was estimated at the beginning of the year, while recruitment w
 Fishing mortality was estimated as the simple average of the `F` values for age classes 1 and 2, which in the model corresponds to option 5 of the `hybrid F method` recommended in SS3 [@Methot2013]. Density was assumed as a proxy for estimated biomass [@Caddy2004], derived from population surveys, and considered proportional to the vulnerable biomass of the stock, with catchability (`q`) estimated within the model. The `q` parameters were estimated from initial values specified in Table \@ref(tab:Tab1), using both population monitoring and commercial data. All selectivity patterns, which relate observed length compositions from the commercial fleet and surveys to the population dynamics, were estimated using a logistic function. The parameters `p1` (length at the inflection point) and `p2` (length at 95% selection) were estimated by the model from initial values specified in Table \@ref(tab:Tab1).
 
 
-```{r Tab1, essage=FALSE, warning=FALSE, fig.cap= "Initial parameter values for the SS3 wedge clam model (S3). Each parameter row shows a lower bound (LO), upper bound (HI), and initial value (INIT). A negative phase (PHASE) means the parameter is fixed."}
+```{r Tab1, essage=FALSE, warning=FALSE, fig.cap= "Initial parameter values for the SS3 wedge clam base model (S3). Each parameter row shows a lower bound (LO), upper bound (HI), and initial value (INIT). A negative phase (PHASE) means the parameter is fixed."}
 start3 <- SS_readstarter(file = file.path(dir3,
                                                "starter.ss"),
                               verbose = FALSE)
@@ -286,7 +286,7 @@ selfix <- ggplot() +
              size=0.3) +
   labs(
     x = "Length (mm)",
-    y = "Selectivity / Maturity / Theorical length frequency",
+    y = "Selectivity / Maturity / Theoretical length frequency",
     color = "Scenario"
   ) +
   theme_few(base_size = 10) +
@@ -317,9 +317,9 @@ ggsave(filename = file.path(fig_path, "Scenarios.jpeg"),
        dpi = 500)
 ```
 
-This dual approach allows for evaluating the effect of hypothetical changes in population structure (e.g., as a result of shifting MCRS), and the influence of assuming specific selectivity patterns in the assessment model, independent of actual data structure. By combining observed and simulated datasets, this strategy supports a robust evaluation of how assumed biological structure and model assumptions interact, particularly regarding exploitation patterns and size-based selectivity in this artisanal fishery. Total set of scenario testes is displayed in Table \@ref{tab:Tab2}.
+This dual approach allows for evaluating the effect of hypothetical changes in population structure (e.g., as a result of shifting MCRS), and the influence of assuming specific selectivity patterns in the assessment model, independent of actual data structure. By combining observed and simulated datasets, this strategy supports a robust evaluation of how assumed biological structure and model assumptions interact, particularly regarding exploitation patterns and size-based selectivity in this artisanal fishery. Total set of scenario testes is displayed in Table \@ref(tab:Tab2).
 
-```{r Tab2, message=FALSE, warning=FALSE, fig.cap="Description of the alternative scenarios and variants of the base model"}
+```{r Tab2, message=FALSE, warning=FALSE, fig.cap="Description of the alternative scenarios and variants of the base model (S3)"}
 esc <- c("s0","s1", "s2", "s3", "s4")
 
 description <- c(
@@ -421,11 +421,9 @@ SSplotData(base.model3,
            subplots = 1)
 ```
 
-### Length comositions
 
-Length compositions in Figure \@ref(fig:length)
 
-```{r length, warning=FALSE, message=FALSE, fig.cap="Length compositions used in the stock assessment model for wedge clam in Gulf of Cádiz"}
+```{r length, warning=FALSE, message=FALSE, echo=FALSE, fig.cap="Length compositions used in the stock assessment model for wedge clam in Gulf of Cádiz"}
 dat_long <- dat3$lencomp %>% 
   pivot_longer(cols = starts_with("l"),  
                names_to = "Length",  
@@ -471,7 +469,7 @@ ggsave(filename = "../Fig/Length_compositions_wedge_clam.jpg",
 
 Abundance index in Figure \@ref(fig:index) used in modelling for wedge clam.
 
-```{r index,  message = FALSE, warning= FALSE, fig.cap="Index trends in wedge clam"}
+```{r index,  message = FALSE, warning= FALSE, echo=FALSE,  fig.cap="Index trends in wedge clam"}
 dat3_std <- dat3$CPUE %>%
   mutate(
     index_std = (obs - min(obs)) / (max(obs) - min(obs)),
@@ -1340,7 +1338,7 @@ rmse <-ggplot(dfrmse_long, aes(x = variable,
 ```
 
 
-Model performance differed across scenarios (Figure \@ref(fig:rmse3)). RMSE values (left panel) were lowest under s0 and increased progressively through s1–s4, with higher medians and greater variability at larger MCRS values. Scenario s3 (25 mm MCRS, reference case) showed intermediate RMSE values relative to the other scenarios. Residual distributions (right panel) were centered around zero in all cases, with similar overall patterns across scenarios.
+Model performance differed across scenarios (Figure \@ref(fig:rmse3)).
 
 
 ```{r rmse3, fig.cap="RMSE and Residual values for wedge clam model evaluation across scenarios (s0-s4), highlighting precision and prediction errors."}
@@ -1803,7 +1801,7 @@ write.csv(diag_tidy, "../outputs/Model_Diagnosis_Results.csv", row.names = FALSE
 
 ## Final table
 
-Final summary table (Table \@ref(tab:modelsummary)) with key metrics for each scenario, including SSB in 2024, depletion, biomass, decline over the last 5 years, recruitment failures, current F, catch in 2024, risk of population decline, and average EVI.
+Final summary table (Table \@ref(tab:modelsummary)) with key metrics for each scenario.
 
 ```{r modelsummary, message=FALSE, warning=FALSE, fig.cap="Summary of key metrics across model scenarios"}
 

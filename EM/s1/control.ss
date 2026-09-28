@@ -80,7 +80,7 @@
 0	3	0.0003	0.0003	99	0	-5	0	0	0	0	0	0	0 # Wtlen_1_Fem_GP_1			
 0	6	2.68	2.68	99	0	-5	0	0	0	0	0	0	0 # Wtlen_2_Fem_GP_1			
 # Sex: 1  BioPattern: 1  Maturity&Fecundity																
-0	3	1.04	1.04	1	0	-5	0	0	0	0	0	0	0	 # Mat50%_Fem_GP_1		
+0	3	1.08	1.08	1	0	-5	0	0	0	0	0	0	0	 # Mat50%_Fem_GP_1		
 -3	3	-1.7	-1.7	0	0	-3	0	0	0	0	0	0	0	#	Mat_slope_Fem_GP_1	
 -3	3	1	1	0.8	0	-3	0	0	0	0	0	0	0	#	Eggs/kg_inter_Fem_GP_1	
 -3	3	0	0	0.8	0	-3	0	0	0	0	0	0	0	#	Eggs/kg_slope_wt_Fem_GP_1	
