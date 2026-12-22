@@ -81,7 +81,7 @@ recruitanom <- ggplot(
                                "Negativa" = "black")) +
   scale_y_continuous(limits = c(-1, 1)) +
   theme_bw() +
-  labs(x = "", y = "Juv. proportion anomaly")
+  labs(x = "", y = "Sub-legal proportion anomaly")
 
 # =========================================================
 # CPUE ANOMALY
@@ -210,6 +210,11 @@ ggsave(
   height = 5,
   dpi = 300
 )
+# Figura 4 del manuscrito (2017-2023)
+for (ext in c("jpeg", "tiff")) {
+  ggsave(final_index, filename = paste0("Fig/Figure_4.", ext),
+         width = 9, height = 5, dpi = 300)
+}
 
 
 ##### Code cpara 2017-2025
@@ -292,7 +297,7 @@ recruitanom <- ggplot(
   scale_fill_manual(values = c("Positiva" = "red", "Negativa" = "black")) +
   scale_y_continuous(limits = c(-1, 1)) +
   theme_bw() +
-  labs(x = "", y = "Juv proportion anomaly")
+  labs(x = "", y = "Sub-legal proportion anomaly")
 
 # =========================================================
 # CPUE ANOMALY
