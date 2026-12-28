@@ -37,57 +37,57 @@ hist <- merge(data.frame(Yr   = yrs,
               get_dq(here("EM", "base")), by = "Yr")
 land <- base$catch[base$catch$Yr %in% yrs & base$catch$Fleet == 1, c("Yr", "Obs")]
 
-cols <- c("22" = "#0072B2", "23" = "#56B4E9", "24" = "#009E73", "25" = "#000000", "26" = "#D55E00")
-sc   <- scale_colour_manual(values = cols, name = "MCRS (mm)")
+cols <- c("22" = "#000000", "23" = "#cccccc", "24" = "#999999", "25" = "#ca0020", "26" = "#666666")
+ltys <- c("22" = "solid", "23" = "dashed", "24" = "dotted", "25" = "solid", "26" = "dotdash")
+sc   <- list(scale_colour_manual(values = cols, name = "MCRS (mm)"),
+             scale_linetype_manual(values = ltys, name = "MCRS (mm)"))
 sx   <- scale_x_continuous(breaks = seq(2005, 2033, 7), limits = c(2003.5, 2033.5))
 vl   <- geom_vline(xintercept = 2023.5, colour = "grey60")
 fw   <- facet_wrap(~Recruitment)
-ref  <- data.frame(Yr = 2033.5, y = c(0.20, 0.40), lab = c("Limit (0.20)", "Target (0.40)"))
+ref  <- data.frame(Yr = c(2004, 2033.5), y = c(0.20, 0.40), lab = c("Limit (0.20)", "Target (0.40)"),
+                   hj = c(0, 1), vj = c(1.6, -0.5))
 
-band <- function(data, v, sdv) {
+band <- function(data, v, sdv, col = "grey30") {
   data <- data[!is.na(data[[v]]), ]
   data$lo <- pmax(data[[v]] - 1.96 * data[[sdv]], 0)
   data$hi <- data[[v]] + 1.96 * data[[sdv]]
-  geom_ribbon(data = data, aes(Yr, ymin = lo, ymax = hi), fill = "grey85")
+  geom_ribbon(data = data, aes(Yr, ymin = lo, ymax = hi), fill = col, alpha = 0.2)
 }
 
 p_ssb <- ggplot() +
-  band(hist, "SSB", "SSB_sd") + band(p25, "SSB", "SSB_sd") +
+  band(hist, "SSB", "SSB_sd") + band(p25, "SSB", "SSB_sd", "#ca0020") +
   geom_line(data = hist, aes(Yr, SSB), colour = "grey35", linewidth = 0.8) +
-  geom_line(data = proj, aes(Yr, SSB, colour = MCRS), linewidth = 0.8) +
+  geom_line(data = proj, aes(Yr, SSB, colour = MCRS, linetype = MCRS), linewidth = 0.8) +
   vl + fw + sx + sc +
   labs(x = NULL, y = "SSB (t)") + theme_bw()
 
 p_bb0 <- ggplot() +
-  geom_ribbon(data = hist, aes(Yr, ymin = pmax(BB0 - 1.96 * BBsd, 0), ymax = BB0 + 1.96 * BBsd),
-              fill = "grey85") +
-  geom_ribbon(data = p25, aes(Yr, ymin = pmax(BB0 - 1.96 * BB0_sd, 0), ymax = BB0 + 1.96 * BB0_sd),
-              fill = "grey85") +
+  band(hist, "BB0", "BBsd") + band(p25, "BB0", "BB0_sd", "#ca0020") +
   geom_line(data = hist, aes(Yr, BB0), colour = "grey35", linewidth = 0.8) +
-  geom_line(data = proj, aes(Yr, BB0, colour = MCRS), linewidth = 0.8) +
-  geom_hline(yintercept = 0.20, linetype = 3) +
+  geom_line(data = proj, aes(Yr, BB0, colour = MCRS, linetype = MCRS), linewidth = 0.8) +
+  geom_hline(yintercept = 0.20, linetype = 2) +
   geom_hline(yintercept = 0.40, linetype = 2) +
-  geom_text(data = ref, aes(Yr, y, label = lab), hjust = 1, vjust = -0.5, size = 3) +
+  geom_text(data = ref, aes(Yr, y, label = lab, hjust = hj, vjust = vj), size = 3) +
   vl + fw + sx + sc +
   labs(x = NULL, y = expression(B/B[0])) + theme_bw()
 
 p_f <- ggplot() +
-  band(hist, "F", "F_sd") + band(p25, "F", "F_sd") +
+  band(hist, "F", "F_sd") + band(p25, "F", "F_sd", "#ca0020") +
   geom_line(data = hist[!is.na(hist$F), ], aes(Yr, .data$F), colour = "grey35", linewidth = 0.8) +
-  geom_line(data = proj, aes(Yr, .data$F, colour = MCRS), linewidth = 0.8) +
+  geom_line(data = proj, aes(Yr, .data$F, colour = MCRS, linetype = MCRS), linewidth = 0.8) +
   vl + fw + sx + sc +
   labs(x = NULL, y = "F (ages 1-3)") + theme_bw()
 
 p_catch <- ggplot() +
   geom_col(data = land, aes(Yr, Obs), fill = "grey75", width = 0.7) +
-  geom_line(data = proj[proj$Yr > 2023, ], aes(Yr, Catch, colour = MCRS), linewidth = 0.8) +
+  geom_line(data = proj[proj$Yr > 2023, ], aes(Yr, Catch, colour = MCRS, linetype = MCRS), linewidth = 0.8) +
   vl + fw + sx + sc +
   labs(x = "Year", y = "Catch (t)") + theme_bw()
 
 no_strip <- theme(strip.text = element_blank(), strip.background = element_blank())
 p <- p_ssb / (p_bb0 + no_strip) / (p_f + no_strip) / (p_catch + no_strip) +
-  plot_layout(guides = "collect") & theme(legend.position = "bottom")
+  plot_layout(guides = "collect") & theme(legend.position = "bottom", legend.key.width = unit(1.1, "cm"))
 ggsave(here("Fig", "projections_all_series.png"), p, width = 9, height = 11, dpi = 300)
 
-p2 <- p_bb0 / p_catch + plot_layout(guides = "collect") & theme(legend.position = "bottom")
+p2 <- p_bb0 / p_catch + plot_layout(guides = "collect") & theme(legend.position = "bottom", legend.key.width = unit(1.1, "cm"))
 ggsave(here("Fig", "projections_BB0_catch.png"), p2, width = 9, height = 7, dpi = 300)

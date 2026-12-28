@@ -221,7 +221,7 @@ st$case <- factor(st$case, levels = lv)
 g2 <- ggplot(st, aes(x, case)) +
   geom_segment(aes(x = 0, xend = x, yend = case), colour = "grey75") +
   geom_point(aes(fill = case == "Base model"), shape = 21, size = 3, show.legend = FALSE) +
-  scale_fill_manual(values = c("FALSE" = "#A9C8E8", "TRUE" = "#0072B2")) +
+  scale_fill_manual(values = c("FALSE" = "#cccccc", "TRUE" = "#ca0020")) +
   facet_wrap(~var, scales = "free_x") + expand_limits(x = 0) +
   labs(x = NULL, y = NULL) +
   theme_bw(base_size = 11) + theme(strip.background = element_rect(fill = "grey95"))

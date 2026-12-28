@@ -89,7 +89,7 @@ g3 <- ggplot(bx, aes(MCRS_f)) +
   geom_boxplot(aes(ymin = q05, lower = q25, middle = q50, upper = q75, ymax = q95,
                    fill = MCRS == 25), stat = "identity", width = 0.55, linewidth = 0.4) +
   geom_hline(data = hl, aes(yintercept = y), linetype = 2) +
-  scale_fill_manual(values = c("FALSE" = "#A9C8E8", "TRUE" = "#0072B2"),
+  scale_fill_manual(values = c("FALSE" = "#cccccc", "TRUE" = "#ca0020"),
                     labels = c("FALSE" = "Alternative", "TRUE" = "Current (25 mm)"), name = NULL) +
   facet_grid(var ~ Recruitment, scales = "free_y", switch = "y") +
   expand_limits(y = 0) +
@@ -109,7 +109,7 @@ g4 <- ggplot(w, aes(chg_b, chg_c)) +
   geom_path(colour = "grey55") +
   geom_point(aes(fill = MCRS == 25), shape = 21, size = 3.5, show.legend = FALSE) +
   geom_text(aes(label = MCRS), vjust = -1.1, size = 3.4) +
-  scale_fill_manual(values = c("FALSE" = "#A9C8E8", "TRUE" = "#0072B2")) +
+  scale_fill_manual(values = c("FALSE" = "#cccccc", "TRUE" = "#ca0020")) +
   scale_x_continuous(limits = c(-110, 90)) + scale_y_continuous(limits = c(-100, 45)) +
   facet_wrap(~Recruitment) +
   labs(x = "Change in spawning biomass in 2033 relative to 25 mm MCRS (%)",

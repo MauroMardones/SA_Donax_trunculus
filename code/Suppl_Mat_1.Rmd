@@ -316,7 +316,7 @@ knitr::include_graphics(here("Fig", "base_kobe.png"))
 
 Projections were run for 2024-2033 with these settings:
 
-- **Selectivity.** The $L_{50}$ of the commercial dredge was estimated at `r f2(10 * pv("Size_inflection_COMERCIAL(1)"), 1)` mm. From 2024 it was shifted by the difference between each MCRS and the current 25 mm, keeping the estimated slope. This assumes full compliance, and that the retained size changes by the same amount as the regulation.
+- **Selectivity.** The $L_{50}$ of the commercial dredge was estimated at `r f2(10 * pv("Size_inflection_COMERCIAL(1)"), 1)` mm. From 2024 it was shifted (Figure \@ref(fig:selproj)) by the difference between each MCRS and the current 25 mm, keeping the estimated slope. This assumes full compliance, and that the retained size changes by the same amount as the regulation.
 - **Fishing mortality.** Apical F was constant and equal to the 2021-2023 mean in all cases. F for ages 1-3 differs among MCRS because selectivity changes.
 - **Recruitment.** Two cases: (i) constant, at the 2004-2023 mean (main case), because estimated recruitment did not show a clear relationship with SSB; and (ii) from the stock-recruitment curve (precautionary case).
 - **Discards.** Individuals below the MCRS were assumed to survive in the main case. Discard mortality was tested as a sensitivity.
@@ -336,7 +336,11 @@ tab(data.frame(pj$Recruitment, pj$MCRS, f2(pj$BB0_2033), pc(pj[["p.P(B/B0 > 0.10
     size = 8.5)
 ```
 
-```{r allser, out.width="85%", fig.cap="SSB, B/B0, F and catch in the hindcast and in the projections, by MCRS and recruitment assumption. Grey bands are 95\\% confidence intervals (25 mm MCRS in the projection period). Bars are observed landings."}
+```{r selproj, out.width="85%", fig.cap="Selectivity of the commercial dredge estimated by the base model (25 mm, red) and used in the projections for each Minimum Conservation Reference Size (MCRS). The line labelled as maturity is the proportion of mature individuals at length. Grey bars are the mean length composition of the commercial samples in 2018-2023, scaled to a maximum of 1."}
+knitr::include_graphics(here("Fig", "selectivity_mcrs.png"))
+```
+
+```{r allser, out.width="85%", fig.cap="SSB, B/B0, F and catch in the hindcast and in the projections, by MCRS and recruitment assumption. The current MCRS (25 mm) is shown in red. Shaded areas are 95\\% confidence intervals of the base model (grey) and of the projection with 25 mm (red). Bars are observed landings."}
 knitr::include_graphics(here("Fig", "projections_all_series.png"))
 ```
 
@@ -363,9 +367,7 @@ tab(data.frame(rf$case, f2(rf$LogL, 1), f2(rf$BB0_2023), f2(rf$BBMSY_2023), f2(r
   add_header_above(c(" " = 2, "Stock status in 2023" = 3, "SSB" = 2, "Catch" = 2))
 ```
 
-```{r sensst, out.width="90%", fig.cap="B/B0 and F in 2023 under the assumptions of each sensitivity run."}
-knitr::include_graphics(here("Fig", "sens_status_2023.png"))
-```
+These results are also shown in Figure 7 of the main text.
 
 Discard mortality was modelled with a retention function applied to the commercial dredge. The dredge was assumed to select individuals from about 15 mm, and the retained size was estimated from the commercial samples.
 

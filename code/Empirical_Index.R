@@ -184,6 +184,7 @@ common_theme <- theme_bw() +
   theme(
     legend.position  = "none",
     axis.text.x      = element_text(angle = 90, hjust = 1, size = 6),
+    axis.title.y     = element_text(size = 10),
     panel.grid.major = element_blank(),
     panel.grid.minor = element_blank()
   )
